@@ -27,7 +27,6 @@ import {
   resolveRetryable,
 } from './syncErrorCodes.js';
 
-const MAX_OUTBOX_RETRIES = 10;
 const SALES_PAGE_LIMIT = 100;
 
 /** Pre-production sync diagnostics — strip or gate before client delivery. */
@@ -371,13 +370,29 @@ function readInvoiceIdFromPayload(payloadText) {
   }
 }
 
+async function pushEachSeparately(count, requeued) {
+  const total = { pushed: 0, accepted: 0, rejected: 0, skipped: 0 };
+  let last = {};
+  for (let i = 0; i < count; i += 1) {
+    last = await pushOutbox(1, { requeue: false });
+    for (const key of Object.keys(total)) total[key] += last[key] || 0;
+    // Stop on anything that is not a per-event outcome (auth, network, outage, nothing left).
+    if (last.reason && last.reason !== 'validation') break;
+  }
+  return { ...last, ...total, requeued, hasFailures: total.rejected > 0 || last.hasFailures };
+}
+
 function handlePushFailure(pending, error, { requeued = 0 } = {}) {
   const message = formatCloudErrorMessage(error) || 'Cloud push failed';
   const type = isCloudError(error) ? error.type : CLOUD_ERROR_TYPE.SERVER;
   const status = error?.status || 0;
-  const code = normalizeErrorCode(error?.code || (status === 422 ? 'VALIDATION_FAILED' : 'UNKNOWN'));
+  // 5xx / 408 / 429 are outages, never the event's fault — an unlabeled one must not map to permanent UNKNOWN.
+  const transientStatus = status >= 500 || status === 408 || status === 429;
+  const code = normalizeErrorCode(
+    error?.code || (status === 422 ? 'VALIDATION_FAILED' : transientStatus ? 'INTERNAL_ERROR' : 'UNKNOWN')
+  );
   const hint = error?.hint || defaultHintForCode(code);
-  const retryable = resolveRetryable(code, error?.retryable);
+  const retryable = transientStatus ? error?.retryable !== false : resolveRetryable(code, error?.retryable);
 
   syncLog('error', `Push batch failed type=${type} status=${status}: ${message}`);
 
@@ -420,6 +435,9 @@ function handlePushFailure(pending, error, { requeued = 0 } = {}) {
 
   // Request-level validation / permanent body errors → mark each event rejected.
   if (type === CLOUD_ERROR_TYPE.VALIDATION || status === 422 || !retryable) {
+    // One bad event must not reject its valid neighbours: resend one by one so only the culprit fails.
+    if (pending.length > 1) return pushEachSeparately(pending.length, requeued);
+
     for (const row of pending) {
       syncOutboxModel.markRejected(row.clientEventId, {
         code,
@@ -461,25 +479,22 @@ function handlePushFailure(pending, error, { requeued = 0 } = {}) {
   }
 
   if (type === CLOUD_ERROR_TYPE.SERVER || status >= 500 || retryable) {
+    // Batch-level outage: keep retrying (backoff caps at 30 min). Never go permanent — a long
+    // outage would otherwise silently drop every unsynced sale.
     for (const row of pending) {
-      const nextRetry = (row.retryCount || 0) + 1;
-      const forcePermanent = nextRetry >= MAX_OUTBOX_RETRIES;
       syncOutboxModel.markRejected(row.clientEventId, {
-        code: forcePermanent ? SYNC_ERROR_CODE.UNKNOWN : code || SYNC_ERROR_CODE.INTERNAL_ERROR,
+        code: code || SYNC_ERROR_CODE.INTERNAL_ERROR,
         reason: message,
-        retryable: !forcePermanent,
-        hint: forcePermanent
-          ? 'Max retries exceeded — inspect payload and cloud logs.'
-          : hint,
+        retryable: true,
+        hint,
         fieldPaths: error?.fieldPaths ?? null,
         details: error?.details ?? null,
         httpStatus: status,
         context: buildRejectionContext(row),
       });
       syncLog(
-        forcePermanent ? 'error' : 'info',
-        `${forcePermanent ? 'Marked REJECTED (max retries)' : `Retry scheduled ${nextRetry}/${MAX_OUTBOX_RETRIES}`}` +
-          ` ${row.eventType} ${row.clientEventId}: ${message}`,
+        'info',
+        `Retry scheduled #${(row.retryCount || 0) + 1} ${row.eventType} ${row.clientEventId}: ${message}`,
       );
     }
     return {
@@ -674,6 +689,7 @@ export function getSyncStatus() {
     // DEV: remove failedEvents before client delivery
     failedEvents: syncOutboxModel.listFailedSummaries(10),
     cloudConfigured: cloudClient.isCloudConfigured(),
+    cloudAuthRequired: Boolean(meta?.bootstrapDone) && syncMetaModel.isCloudSessionExpired(meta),
     online: isNetworkOnline(),
   };
 }
