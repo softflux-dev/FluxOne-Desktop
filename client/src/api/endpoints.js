@@ -14,6 +14,7 @@ export const ENDPOINTS = {
   sync: '/sync',
   syncStatus: '/sync/status',
   syncBootstrap: '/sync/bootstrap',
+  syncRetryFailed: (id) => `/sync/failed/${encodeURIComponent(id)}/retry`,
   relinkCloud: '/setup/relink-cloud',
   setup: {
     status: '/setup/status',
@@ -61,5 +62,6 @@ export const ENDPOINTS = {
     cashiersCurrent: '/admin/cashiers/current',
     cashiersAssign: '/admin/cashiers/assign',
     storeProfile: '/admin/store-profile',
+
   },
 }

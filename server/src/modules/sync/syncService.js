@@ -533,6 +533,50 @@ function handlePushFailure(pending, error, { requeued = 0 } = {}) {
  *  2) push pending local events
  * Sales history pull remains bootstrap-only (optional UI restore).
  */
+async function pullDeltaSafe() {
+  try {
+    return await pullDelta();
+  } catch (error) {
+    if (error instanceof CloudError && error.type === CLOUD_ERROR_TYPE.NETWORK) {
+      return {
+        pulled: false, reason: 'network',
+        error: formatCloudErrorMessage(error),
+        code: error.code, hint: error.hint, retryable: true,
+      };
+    }
+    if (error instanceof CloudError && error.status === 403) {
+      return {
+        pulled: false, reason: 'branch_denied',
+        error: formatCloudErrorMessage(error),
+        code: error.code ?? SYNC_ERROR_CODE.BRANCH_ACCESS_DENIED,
+        hint: error.hint, retryable: false,
+      };
+    }
+    if (error instanceof CloudError && error.type === CLOUD_ERROR_TYPE.AUTH) {
+      return {
+        pulled: false, reason: 'auth_failed',
+        error: formatCloudErrorMessage(error),
+        code: error.code ?? SYNC_ERROR_CODE.AUTH_REQUIRED,
+        hint: error.hint, retryable: true,
+      };
+    }
+    return {
+      pulled: false, reason: 'error',
+      error: formatCloudErrorMessage(error) || error.message,
+      code: error?.code ?? null,
+      hint: error?.hint ?? null,
+      fieldPaths: error?.fieldPaths ?? null,
+      retryable: resolveRetryable(error?.code, error?.retryable),
+    };
+  }
+}
+
+/**
+ * Sync cycle order:
+ *  1) PUSH pending local events first (sales reach the cloud before a pull
+ *     can overwrite local product/stock state)
+ *  2) PULL delta (catalog / inventory)
+ */
 export async function runSyncCycle({ batchSize = SYNC_PUSH_MAX_EVENTS } = {}) {
   const meta = syncMetaModel.getSyncMeta();
   const limit = Math.min(
@@ -540,76 +584,16 @@ export async function runSyncCycle({ batchSize = SYNC_PUSH_MAX_EVENTS } = {}) {
     SYNC_PUSH_MAX_EVENTS
   );
 
-  let pull = { pulled: false, reason: 'skipped' };
-  if (!meta?.bootstrapDone) {
-    pull = { pulled: false, reason: 'bootstrap_required' };
-  } else if (!isNetworkOnline()) {
-    pull = { pulled: false, reason: 'offline' };
-  } else {
-    try {
-      pull = await pullDelta();
-    } catch (error) {
-      if (error instanceof CloudError && error.type === CLOUD_ERROR_TYPE.NETWORK) {
-        pull = {
-          pulled: false,
-          reason: 'network',
-          error: formatCloudErrorMessage(error),
-          code: error.code,
-          hint: error.hint,
-          retryable: true,
-        };
-      } else if (error instanceof CloudError && error.status === 403) {
-        pull = {
-          pulled: false,
-          reason: 'branch_denied',
-          error: formatCloudErrorMessage(error),
-          code: error.code ?? SYNC_ERROR_CODE.BRANCH_ACCESS_DENIED,
-          hint: error.hint,
-          retryable: false,
-        };
-      } else if (error instanceof CloudError && error.type === CLOUD_ERROR_TYPE.AUTH) {
-        pull = {
-          pulled: false,
-          reason: 'auth_failed',
-          error: formatCloudErrorMessage(error),
-          code: error.code ?? SYNC_ERROR_CODE.AUTH_REQUIRED,
-          hint: error.hint,
-          retryable: true,
-        };
-      } else {
-        pull = {
-          pulled: false,
-          reason: 'error',
-          error: formatCloudErrorMessage(error) || error.message,
-          code: error?.code ?? null,
-          hint: error?.hint ?? null,
-          fieldPaths: error?.fieldPaths ?? null,
-          retryable: resolveRetryable(error?.code, error?.retryable),
-        };
-      }
-    }
-  }
-
-  // Stop push when branch is denied (local data is not wiped).
+  // ---- 1) PUSH ----
   let push = {
-    pushed: 0,
-    accepted: 0,
-    rejected: 0,
-    skipped: 0,
+    pushed: 0, accepted: 0, rejected: 0, skipped: 0,
     pending: syncOutboxModel.countPending(),
     hasFailures: false,
   };
 
-  if (pull.reason === 'branch_denied') {
-    push = {
-      ...push,
-      reason: 'branch_denied',
-      error: pull.error,
-      code: pull.code,
-      hint: pull.hint,
-      hasFailures: true,
-    };
-  } else if (isNetworkOnline()) {
+  if (!isNetworkOnline()) {
+    push = { ...push, reason: 'offline' };
+  } else {
     let firstBatch = true;
     for (;;) {
       const batch = await pushOutbox(limit, { requeue: firstBatch });
@@ -622,32 +606,39 @@ export async function runSyncCycle({ batchSize = SYNC_PUSH_MAX_EVENTS } = {}) {
         skipped: (push.skipped || 0) + (batch.skipped || 0),
         hasFailures: Boolean(push.hasFailures || batch.hasFailures),
       };
-      if (batch.reason === 'branch_denied' || batch.reason === 'auth_failed') {
-        break;
-      }
-      // Stop when nothing more accepted/skipped or queue drained.
-      if ((batch.accepted || 0) + (batch.skipped || 0) === 0 || (batch.pending || 0) === 0) {
-        break;
-      }
+      if (batch.reason === 'branch_denied' || batch.reason === 'auth_failed') break;
+      if ((batch.accepted || 0) + (batch.skipped || 0) === 0 || (batch.pending || 0) === 0) break;
     }
+  }
+
+  // ---- 2) PULL ----
+  let pull;
+  if (push.reason === 'branch_denied') {
+    pull = {
+      pulled: false, reason: 'branch_denied',
+      error: push.error, code: push.code, hint: push.hint,
+    };
+  } else if (!meta?.bootstrapDone) {
+    pull = { pulled: false, reason: 'bootstrap_required' };
+  } else if (!isNetworkOnline()) {
+    pull = { pulled: false, reason: 'offline' };
   } else {
-    push = { ...push, reason: 'offline' };
+    pull = await pullDeltaSafe();
+  }
+
+  if (pull.reason === 'branch_denied') {
+    push = { ...push, reason: 'branch_denied', error: pull.error, code: pull.code, hint: pull.hint, hasFailures: true };
   }
 
   const failedOutbox = syncOutboxModel.countFailed();
   const failedEvents = syncOutboxModel.listFailedSummaries(10);
   if (failedOutbox > 0) {
-    syncLog(
-      'error',
-      `Cycle done with ${failedOutbox} rejected upload(s). Open Sync badge/page for code/hint.`,
-    );
+    syncLog('error', `Cycle done with ${failedOutbox} rejected upload(s).`);
     for (const row of failedEvents) {
       syncLog(
         'error',
         `  → ${row.eventType} ${row.saleNumber || row.clientEventId}` +
-          ` [${row.lastErrorCode || 'UNKNOWN'}]` +
-          ` retryable=${row.retryable}: ${row.lastError}` +
-          (row.lastErrorHint ? ` | ${row.lastErrorHint}` : ''),
+          ` [${row.lastErrorCode || 'UNKNOWN'}] retryable=${row.retryable}: ${row.lastError}`
       );
     }
   }
@@ -657,7 +648,6 @@ export async function runSyncCycle({ batchSize = SYNC_PUSH_MAX_EVENTS } = {}) {
     pendingOutbox: syncOutboxModel.countPending(),
     failedOutbox,
     pendingByType: syncOutboxModel.countPendingByType(),
-    // DEV: remove failedEvents from API before client delivery
     failedEvents,
     push,
     pull,
@@ -678,14 +668,23 @@ export function getSyncStatus() {
   };
 }
 
+export async function retryFailedEvent(clientEventId) {
+  const requeued = syncOutboxModel.requeueEvent(clientEventId);
+  if (!requeued) return { requeued: false, cycle: null };
+  const cycle = await runSyncCycle();
+  return { requeued: true, cycle };
+}
+
 export default {
   isNetworkOnline,
   applyBootstrap,
   applyDelta,
   pullBootstrap,
   pullDelta,
+  pullDeltaSafe,
   pushOutbox,
   runSyncCycle,
+  retryFailedEvent,
   getSyncStatus,
   SYNC_PUSH_MAX_EVENTS,
 };

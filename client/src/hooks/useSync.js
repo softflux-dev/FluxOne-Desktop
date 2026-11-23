@@ -20,6 +20,8 @@ import {
   selectSyncOnline,
   selectSyncStatusLoading,
   syncCatalog,
+  selectRetryingId,
+  retryFailedEvent,
 } from '@/rtk/features/sync/syncSlice'
 import { toResultError } from '@/api/result'
 import { subscribeDesktopBackgroundSync } from '@/lib/desktop'
@@ -57,6 +59,20 @@ export function useSync({
 
   // Funnel: no auto sync until this login session has completed Sync once
   const sessionHasSynced = Boolean(authSession?.syncOk)
+
+    const retryingId = useAppSelector(selectRetryingId)
+
+  const retryFailed = useCallback(
+    async (clientEventId) => {
+      try {
+        const data = await dispatch(retryFailedEvent(clientEventId)).unwrap()
+        return { success: true, data }
+      } catch (err) {
+        return toResultError(err)
+      }
+    },
+    [dispatch],
+  )
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -142,6 +158,8 @@ export function useSync({
     lastPullAt,
     lastPushAt,
     meta,
+    retryFailed,
+    retryingId,
   }
 }
 

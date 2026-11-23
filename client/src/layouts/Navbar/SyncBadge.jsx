@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useSync } from '@/hooks/useSync'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { cn } from '@/lib/utils'
+import { friendlyFailure } from '@/lib/syncErrors'
 
 function formatRelativeCount(count, overflowLabel) {
   const n = Number(count) || 0
@@ -52,6 +53,8 @@ export function SyncBadge() {
     bootstrapDone,
     refreshStatus,
     isLoading,
+    retryFailed,
+    retryingId,
   } = useSync({
     enablePolling: false,
     enableBackgroundSync: false,
@@ -84,6 +87,15 @@ export function SyncBadge() {
       setSyncing(false)
     }
   }, [canSync, runSync, refreshStatus])
+
+  const handleRetry = useCallback(
+    async (event, clientEventId) => {
+      event.preventDefault()
+      event.stopPropagation()
+      await retryFailed(clientEventId)
+    },
+    [retryFailed],
+  )
 
   const handleMouseEnter = useCallback(() => {
     setDetailsOpen(true)
@@ -211,21 +223,19 @@ export function SyncBadge() {
               <p className="text-red-600 dark:text-red-400">
                 {t('syncBadge.failedUploads', { count: failedOutbox })}
               </p>
-              {/* DEV: remove failedEvents detail before client delivery */}
               <ul className="max-h-40 space-y-2 overflow-y-auto rounded-md border border-red-200/80 bg-red-50/80 p-2 text-[11px] text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
                 {(failedEvents || []).slice(0, 5).map((row) => (
-                  <li key={row.clientEventId} className="space-y-0.5">
-                    <p className="font-semibold">
-                      {row.eventType}
-                      {row.lastErrorCode ? ` · ${row.lastErrorCode}` : ''}
-                      {row.saleNumber ? ` · ${row.saleNumber}` : ''}
-                    </p>
-                    <p className="break-words leading-snug">{row.lastError}</p>
-                    {row.lastErrorHint ? (
-                      <p className="break-words leading-snug opacity-90">
-                        {row.lastErrorHint}
-                      </p>
-                    ) : null}
+                  <li key={row.clientEventId} className="space-y-1">
+                    <p className="font-semibold">{row.saleNumber || row.eventType}</p>
+                    <p className="break-words leading-snug">{friendlyFailure(t, row)}</p>
+                    <button
+                      type="button"
+                      disabled={!isOnline || retryingId === row.clientEventId}
+                      onClick={(event) => handleRetry(event, row.clientEventId)}
+                      className="cursor-pointer rounded border border-red-300 px-2 py-0.5 disabled:cursor-default disabled:opacity-50 dark:border-red-800"
+                    >
+                      {retryingId === row.clientEventId ? '…' : t('syncErrors.retry')}
+                    </button>
                   </li>
                 ))}
               </ul>

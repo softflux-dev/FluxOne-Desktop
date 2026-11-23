@@ -156,6 +156,23 @@ export function listFailed(limit = 20) {
     .map(mapOutboxRow);
 }
 
+/** Manual retry of ONE rejected event. Keeps the same client_event_id (idempotent). */
+export function requeueEvent(clientEventId) {
+  const db = connectDb();
+  const result = db
+    .prepare(
+      `
+    UPDATE sync_outbox
+    SET sync_status = 'pending',
+        next_retry_at = NULL
+    WHERE client_event_id = @clientEventId
+      AND sync_status = 'rejected'
+  `
+    )
+    .run({ clientEventId });
+  return Number(result.changes) || 0;
+}
+
 /**
  * Re-queue only retryable rejects whose backoff window has elapsed.
  * Permanent rejects stay rejected until payload/data is fixed.
@@ -201,6 +218,8 @@ export function listFailedSummaries(limit = 10) {
       lastErrorHint: row.lastErrorHint || null,
       fieldPaths: row.fieldPaths || null,
       retryable: Boolean(row.retryable),
+      needsAttention: !row.retryable, // business-rule reject: fix cloud data first
+      canRetry: true,                 // manual Retry is always allowed
       httpStatus: row.httpStatus ?? null,
       createdAt: row.createdAt,
     };

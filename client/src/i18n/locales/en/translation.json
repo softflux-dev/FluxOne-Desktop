@@ -760,5 +760,13 @@
     "h16": "04:00 PM",
     "h17": "05:00 PM",
     "h18": "06:00 PM"
-  }
+  },
+  "syncErrors": {
+  "retry": "Retry",
+  "sale": "Sale",
+  "default": "This upload could not be completed. Ask your manager to check it, then press Retry.",
+  "PRODUCT_INACTIVE": "Invoice {{invoice}}: an item on this sale is inactive in the cloud. Ask your manager to re-activate it, then press Retry.",
+  "INSUFFICIENT_STOCK": "Invoice {{invoice}}: cloud stock is lower than this sale. Ask your manager to correct stock, then press Retry.",
+  "INSUFFICIENT_BRANCH_STOCK": "Invoice {{invoice}}: cloud stock is lower than this sale. Ask your manager to correct stock, then press Retry."
+}
 }

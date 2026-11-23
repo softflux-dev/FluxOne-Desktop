@@ -44,6 +44,7 @@ function mapFailedEvents(raw) {
     lastErrorHint: row.lastErrorHint || row.last_error_hint || null,
     fieldPaths: row.fieldPaths || row.field_paths || null,
     retryable: Boolean(row.retryable),
+    needsAttention: row.needsAttention ?? !row.retryable,
     httpStatus: row.httpStatus ?? row.http_status ?? null,
     createdAt: row.createdAt || row.created_at || null,
   }))
@@ -130,6 +131,21 @@ export const syncCatalog = createAsyncThunk(
   },
 )
 
+export const retryFailedEvent = createAsyncThunk(
+  'sync/retryFailed',
+  async (clientEventId, { dispatch, rejectWithValue }) => {
+    try {
+      const data = await apiRequest(ENDPOINTS.syncRetryFailed(clientEventId), {
+        method: 'POST',
+      })
+      await dispatch(fetchSyncStatus())
+      return data
+    } catch (error) {
+      return rejectWithValue(toThunkError(error))
+    }
+  },
+)
+
 const syncSlice = createSlice({
   name: 'sync',
   initialState,
@@ -184,6 +200,15 @@ const syncSlice = createSlice({
         }
         state.error = parts.join(' | ')
       })
+      .addCase(retryFailedEvent.pending, (state, action) => {
+        state.retryingId = action.meta.arg
+      })
+      .addCase(retryFailedEvent.fulfilled, (state) => {
+        state.retryingId = null
+      })
+      .addCase(retryFailedEvent.rejected, (state) => {
+        state.retryingId = null
+      })
   },
 })
 
@@ -206,5 +231,6 @@ export const selectLastPullAt = (state) => state.sync.lastPullAt
 export const selectLastPushAt = (state) => state.sync.lastPushAt
 export const selectSyncMeta = (state) => state.sync.meta
 export const selectSyncCounts = (state) => state.sync.counts
+export const selectRetryingId = (state) => state.sync.retryingId
 
 export default syncSlice.reducer

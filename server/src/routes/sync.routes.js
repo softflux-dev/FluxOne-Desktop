@@ -19,4 +19,7 @@ router.post(
   syncController.bootstrap
 );
 
+// Manual retry of one rejected outbox event (same clientEventId → idempotent)
+router.post('/failed/:clientEventId/retry', requireAuth, syncController.retryFailed);
+
 export default router;

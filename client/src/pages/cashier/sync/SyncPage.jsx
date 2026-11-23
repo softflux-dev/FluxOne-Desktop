@@ -11,6 +11,7 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { CTA_MIN_PENDING_MS, useMinPending } from '@/hooks/useMinPending'
 import { PATHS } from '@/router/paths'
 import { cn } from '@/lib/utils'
+import { friendlyFailure } from '@/lib/syncErrors'
 
 export default function SyncPage() {
   const { t } = useTranslation()
@@ -26,6 +27,8 @@ export default function SyncPage() {
     lastPushAt,
     refreshStatus,
     isStatusLoading,
+    retryFailed,
+    retryingId,
   } = useSync({ enablePolling: true, enableBackgroundSync: false })
   const { isOnline } = useOnlineStatus()
   const { pending: busy, run } = useMinPending(CTA_MIN_PENDING_MS)
@@ -67,6 +70,14 @@ export default function SyncPage() {
   const handleOpenSession = () => {
     if (!syncOk || busy) return
     navigate(PATHS.openCashDrawer)
+  }
+
+  const handleRetry = async (clientEventId) => {
+    setError('')
+    const result = await retryFailed(clientEventId)
+    if (result && result.success === false) {
+      setError(result.error)
+    }
   }
 
   const displayLastSync = lastPullAt || lastSyncedAt
@@ -191,30 +202,33 @@ export default function SyncPage() {
                   </span>
                   <span className="font-medium">{failedOutbox}</span>
                 </div>
-                {/* DEV: remove failedEvents detail before client delivery */}
                 <ul className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-foreground">
                   {(failedEvents || []).map((row) => (
-                    <li key={row.clientEventId} className="space-y-1 border-b border-border/40 pb-2 last:border-0 last:pb-0">
+                    <li
+                      key={row.clientEventId}
+                      className="space-y-1 border-b border-border/40 pb-2 last:border-0 last:pb-0"
+                    >
                       <p className="font-semibold text-destructive">
-                        {row.eventType}
-                        {row.lastErrorCode ? ` · ${row.lastErrorCode}` : ''}
+                        {row.eventType === 'sale' ? t('syncErrors.sale') : row.eventType}
                         {row.saleNumber ? ` · ${row.saleNumber}` : ''}
-                        {row.retryCount > 0
-                          ? ` · ${t('syncPage.retryCount', { count: row.retryCount })}`
-                          : ''}
-                        {row.retryable ? ' · retryable' : ' · fix first'}
                       </p>
-                      <p className="break-words text-muted-foreground">{row.lastError}</p>
-                      {row.lastErrorHint ? (
-                        <p className="break-words text-amber-800 dark:text-amber-300">
-                          {row.lastErrorHint}
-                        </p>
-                      ) : null}
-                      {Array.isArray(row.fieldPaths) && row.fieldPaths.length ? (
-                        <p className="break-all font-mono text-[10px] text-muted-foreground">
-                          {row.fieldPaths.join(', ')}
-                        </p>
-                      ) : null}
+                      <p className="break-words text-muted-foreground">
+                        {friendlyFailure(t, row)}
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!isOnline || retryingId === row.clientEventId}
+                        onClick={() => handleRetry(row.clientEventId)}
+                        className="h-7 cursor-pointer"
+                      >
+                        {retryingId === row.clientEventId ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : (
+                          t('syncErrors.retry')
+                        )}
+                      </Button>
                     </li>
                   ))}
                 </ul>

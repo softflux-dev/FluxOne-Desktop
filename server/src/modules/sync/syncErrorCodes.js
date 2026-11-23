@@ -92,6 +92,7 @@ export function normalizeErrorCode(code) {
   return upper || SYNC_ERROR_CODE.UNKNOWN;
 }
 
+
 /**
  * Human-facing fix hint when cloud omits `hint`.
  */
@@ -104,12 +105,17 @@ export function defaultHintForCode(code) {
     case SYNC_ERROR_CODE.SYNC_STORE_FAILED:
     case SYNC_ERROR_CODE.INTERNAL_ERROR:
       return 'Transient cloud error — retry with the same clientEventId.';
+
+    // CHANGED: stock errors need a cloud-side fix, then a manual Retry
     case SYNC_ERROR_CODE.INSUFFICIENT_STOCK:
     case SYNC_ERROR_CODE.INSUFFICIENT_BRANCH_STOCK:
-      return 'Pull inventory (delta/bootstrap), reconcile stock, then retry.';
+      return 'Fix stock on the cloud (stock-in / adjustment), then press Retry.';
+
+    // CHANGED: product errors need the product re-activated, then a manual Retry
     case SYNC_ERROR_CODE.PRODUCT_NOT_FOUND:
     case SYNC_ERROR_CODE.PRODUCT_INACTIVE:
-      return 'Run bootstrap/delta so the product exists on this branch, then retry.';
+      return 'Re-activate the product on the cloud, then press Retry.';
+
     case SYNC_ERROR_CODE.REFUND_MISSING_INVOICE:
       return 'Include saleNumber/invoiceId of the original sale on the refund payload.';
     case SYNC_ERROR_CODE.BRANCH_REQUIRED:

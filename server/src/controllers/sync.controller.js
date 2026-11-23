@@ -312,3 +312,46 @@ export async function bootstrap(req, res) {
     );
   }
 }
+
+/** POST /api/sync/failed/:clientEventId/retry */
+export async function retryFailed(req, res) {
+  try {
+    const { clientEventId } = req.params;
+    const row = syncOutboxModel.findByClientEventId(clientEventId);
+    if (!row) return error(res, 'Event not found', 404, 'EVENT_NOT_FOUND');
+    if (row.syncStatus !== 'rejected') {
+      return error(res, 'Event is not in a failed state', 409, 'NOT_FAILED');
+    }
+    if (!isRequestOnline(req)) {
+      return error(res, 'Network required to retry', 503, 'OFFLINE');
+    }
+
+    activityModel.insertActivity({
+      id: uuid(),
+      employeeId: req.auth.employeeId,
+      action: ACTIVITY_ACTION.SYNC,
+      entityType: 'sync_outbox',
+      entityId: clientEventId,
+      details: JSON.stringify({ action: 'retry_failed_event', eventType: row.eventType }),
+    });
+
+    const { cycle } = await syncService.retryFailedEvent(clientEventId);
+    const after = syncOutboxModel.findByClientEventId(clientEventId);
+
+    return success(res, {
+      outcome: after?.syncStatus ?? 'unknown', // accepted | skipped | rejected | pending
+      pendingOutbox: syncOutboxModel.countPending(),
+      failedOutbox: syncOutboxModel.countFailed(),
+      pendingByType: syncOutboxModel.countPendingByType(),
+      failedEvents: syncOutboxModel.listFailedSummaries(10),
+      meta: publicMeta(cycle?.meta ?? syncMetaModel.getSyncMeta()),
+    });
+  } catch (err) {
+    return error(
+      res,
+      formatCloudErrorMessage(err) || err.message || 'Retry failed',
+      err.statusCode || 500,
+      err.code || null
+    );
+  }
+}
