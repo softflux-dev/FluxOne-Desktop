@@ -61,6 +61,7 @@ function mapStatusPayload(data) {
     online: Boolean(data.online),
     pendingOutbox: Number(data.pendingOutbox) || 0,
     failedOutbox: Number(data.failedOutbox) || 0,
+    cloudAuthRequired: Boolean(data.cloudAuthRequired),
     pendingByType: mapPendingByType(data.pendingByType),
     // DEV: remove failedEvents mapping before client delivery
     failedEvents: mapFailedEvents(data.failedEvents),
@@ -83,6 +84,7 @@ const initialState = {
   online: true,
   pendingOutbox: 0,
   failedOutbox: 0,
+  cloudAuthRequired: false,
   pendingByType: { ...EMPTY_PENDING_BY_TYPE },
   failedEvents: [],
   lastPullAt: null,
@@ -200,6 +202,7 @@ export const selectCloudConfigured = (state) => state.sync.cloudConfigured
 export const selectSyncOnline = (state) => state.sync.online
 export const selectPendingOutbox = (state) => state.sync.pendingOutbox
 export const selectFailedOutbox = (state) => state.sync.failedOutbox
+export const selectCloudAuthRequired = (state) => state.sync.cloudAuthRequired
 export const selectFailedEvents = (state) => state.sync.failedEvents
 export const selectPendingByType = (state) => state.sync.pendingByType
 export const selectLastPullAt = (state) => state.sync.lastPullAt
