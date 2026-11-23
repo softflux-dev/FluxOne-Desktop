@@ -31,6 +31,7 @@ export function normalizeSnapshot(data = {}) {
     // Preserve "offers key missing" vs "offers: []" so partial payloads cannot wipe promos.
     offers: Array.isArray(data.offers) ? data.offers : [],
     offersProvided: Array.isArray(data.offers),
+    notifications: Array.isArray(data.notifications) ? data.notifications : [],
   };
 }
 

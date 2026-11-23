@@ -98,6 +98,7 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
     productTaxes: 0,
     counters: 0,
     offers: 0,
+    notifications: 0,
   };
 
   runApplyTransaction(() => {
@@ -142,6 +143,7 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
     );
     counts.counters = applyCounters(db, snapshot.counters);
     applyStoreProfile(db, snapshot.company, snapshot.branch, snapshot.policies);
+    counts.notifications = applyCloudNotifications(db, snapshot.notifications);
 
     const tenantId = snapshot.tenant?.id ?? snapshot.tenant?.tenantId ?? null;
     const branchId = snapshot.branch?.id ?? snapshot.branch?.branchId ?? null;
@@ -1077,4 +1079,32 @@ function bumpInvoiceIdCounter(db) {
 
 export function markBootstrapDone() {
   return syncMetaModel.updateSyncMeta({ bootstrapDone: true });
+}
+
+// Cloud → POS notices (e.g. holiday announced). Idempotent via id "cloud:<cloudId>"; local read state is never overwritten.
+function applyCloudNotifications(db, notifications = []) {
+  const findEmployee = db.prepare(`SELECT id, role FROM employees WHERE id = ? OR user_id = ? LIMIT 1`);
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO notifications (id, employee_id, source, audience, title, body, is_read, created_at)
+     VALUES (@id, @employeeId, 'admin', @audience, @title, @body, @isRead, @createdAt)`
+  );
+  let count = 0;
+  for (const n of notifications) {
+    if (!n?.id || !n.title) continue;
+    const employee = findEmployee.get(n.recipientUserId, n.recipientUserId);
+    if (!employee) continue;
+    const createdAt = Number.isFinite(Date.parse(n.createdAt))
+      ? new Date(n.createdAt).toISOString().slice(0, 19).replace('T', ' ')
+      : new Date().toISOString().slice(0, 19).replace('T', ' ');
+    count += insert.run({
+      id: `cloud:${n.id}`,
+      employeeId: employee.id,
+      audience: employee.role === 'admin' ? 'admin' : 'cashier',
+      title: String(n.title).slice(0, 200),
+      body: n.body ? String(n.body).slice(0, 2000) : null,
+      isRead: n.isRead ? 1 : 0,
+      createdAt,
+    }).changes;
+  }
+  return count;
 }
