@@ -201,7 +201,8 @@ const ITEM_WITH_IMAGE = `
   i.qty,
   i.unit_price AS unitPrice,
   i.discount,
-  p.image_url AS imageUrl
+  p.image_url AS imageUrl,
+  p.variant_label AS variantLabel
 `;
 
 export function listItems(tabId) {
@@ -330,24 +331,24 @@ export function computeTotals(items) {
     lineDetails.push({
       ...line,
       qty,
-      lineNet: Number(lineNet.toFixed(2)),
-      lineTax: Number(lineTax.toFixed(2)),
-      lineTotal: Number((lineNet + lineTax).toFixed(2)),
+      lineNet,
+      lineTax,
+      lineTotal: lineNet + lineTax,
     });
   }
 
   const taxes = [...taxMap.values()].map((t) => ({
     ...t,
-    amount: Number(t.amount.toFixed(2)),
+    amount: t.amount,
   }));
   const taxTotal = taxes.reduce((s, t) => s + t.amount, 0);
   return {
-    actual: Number(actual.toFixed(2)),
-    afterDiscount: Number(afterDiscount.toFixed(2)),
+    actual,
+    afterDiscount,
     taxes,
-    taxTotal: Number(taxTotal.toFixed(2)),
-    total: Number((afterDiscount + taxTotal).toFixed(2)),
-    discountTotal: Number((actual - afterDiscount).toFixed(2)),
+    taxTotal,
+    total: Math.round(afterDiscount + taxTotal),
+    discountTotal: actual - afterDiscount,
     lineDetails,
   };
 }
@@ -444,10 +445,10 @@ export function insertSaleInvoiceItem(row) {
   db.prepare(
     `
     INSERT INTO invoice_items (
-      id, invoice_id, product_id, sku, name, qty,
+      id, invoice_id, product_id, sku, name, variant_label, qty,
       unit_price, discount, tax, line_total, is_returned
     ) VALUES (
-      @id, @invoiceId, @productId, @sku, @name, @qty,
+      @id, @invoiceId, @productId, @sku, @name, @variantLabel, @qty,
       @unitPrice, @discount, @tax, @lineTotal, 0
     )
   `
@@ -517,10 +518,13 @@ export function getInvoiceBundle(invoiceId) {
   const items = db
     .prepare(
       `
-    SELECT id, product_id AS productId, sku, name, qty,
-           unit_price AS unitPrice, discount, tax, line_total AS lineTotal,
-           is_returned AS isReturned
-    FROM invoice_items WHERE invoice_id = ? ORDER BY rowid ASC
+    SELECT ii.id, ii.product_id AS productId, ii.sku, ii.name, ii.qty,
+           ii.unit_price AS unitPrice, ii.discount, ii.tax, ii.line_total AS lineTotal,
+           ii.is_returned AS isReturned,
+           p.variant_label AS variantLabel
+    FROM invoice_items ii
+    LEFT JOIN products p ON p.id = ii.product_id
+    WHERE ii.invoice_id = ? ORDER BY ii.rowid ASC
   `
     )
     .all(invoiceId);

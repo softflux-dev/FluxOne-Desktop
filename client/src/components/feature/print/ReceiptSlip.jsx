@@ -2,7 +2,7 @@ import { format } from 'date-fns'
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { STORE_PROFILE } from '@/config/products'
-import { formatMoney } from '@/lib/formatCurrency'
+import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
 import {
   isPolicyTitleList,
   normalizeStoreForSlip,
@@ -201,7 +201,17 @@ export default function ReceiptSlip({ invoice, store }) {
         <tbody>
           {activeItems.map((item) => (
             <tr key={item.lineId || item.sku || item.name}>
-              <td className="py-1 pe-1 text-start break-words">{item.name}</td>
+              <td className="py-1 pe-1 text-start break-words">
+                {item.variantLabel ? (
+                  <>
+                    <span className="font-medium">{item.name}</span>
+                    <br />
+                    <span className="text-[11px] text-neutral-500">({item.variantLabel})</span>
+                  </>
+                ) : (
+                  item.name
+                )}
+              </td>
               <td className="py-1 text-center tabular-nums">{item.qty}</td>
               <td className="py-1 text-end tabular-nums">
                 {formatMoney(lineAmount(item))}
@@ -220,23 +230,23 @@ export default function ReceiptSlip({ invoice, store }) {
         <tbody>
           <SlipRow
             label={t('receipt.labelActual')}
-            value={formatMoney(invoice.actual ?? invoice.subtotal)}
+            value={formatMoneyExact(invoice.actual ?? invoice.subtotal)}
           />
           <SlipRow
             label={t('receipt.labelDiscount')}
-            value={formatMoney(invoice.discount || 0)}
+            value={formatMoneyExact(invoice.discount || 0)}
           />
           <SlipRow
             label={t('receipt.labelSubTotal')}
-            value={formatMoney(invoice.subtotal)}
+            value={formatMoneyExact(invoice.subtotal)}
           />
           <SlipRow
             label={t('receipt.labelTax1')}
-            value={formatMoney(invoice.tax1 || 0)}
+            value={formatMoneyExact(invoice.tax1 || 0)}
           />
           <SlipRow
             label={t('receipt.labelTax2')}
-            value={formatMoney(invoice.tax2 || 0)}
+            value={formatMoneyExact(invoice.tax2 || 0)}
           />
         </tbody>
       </table>
