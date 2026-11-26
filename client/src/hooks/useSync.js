@@ -6,6 +6,7 @@ import {
   selectBootstrapDone,
   selectCloudConfigured,
   selectFailedOutbox,
+  selectCloudAuthRequired,
   selectFailedEvents,
   selectLastPullAt,
   selectLastPushAt,
@@ -49,6 +50,7 @@ export function useSync({
   const serverOnline = useAppSelector(selectSyncOnline)
   const pendingOutbox = useAppSelector(selectPendingOutbox)
   const failedOutbox = useAppSelector(selectFailedOutbox)
+  const cloudAuthRequired = useAppSelector(selectCloudAuthRequired)
   const failedEvents = useAppSelector(selectFailedEvents)
   const pendingByType = useAppSelector(selectPendingByType)
   const lastPullAt = useAppSelector(selectLastPullAt)
@@ -153,6 +155,7 @@ export function useSync({
     cloudConfigured,
     pendingOutbox,
     failedOutbox,
+    cloudAuthRequired,
     failedEvents,
     pendingByType,
     lastPullAt,

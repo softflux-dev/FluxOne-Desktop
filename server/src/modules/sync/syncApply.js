@@ -98,6 +98,7 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
     productTaxes: 0,
     counters: 0,
     offers: 0,
+    notifications: 0,
   };
 
   runApplyTransaction(() => {
@@ -128,6 +129,13 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
       offersMap,
     });
     counts.products = productResult.count;
+    // Restock/stock-out changes arrive as inventory rows without a product row change.
+    const pendingStock = collectPendingStockDeltas(db);
+    const setStock = db.prepare(`UPDATE products SET stock = ?, updated_at = datetime('now') WHERE id = ?`);
+    for (const [productId, qty] of inventoryMap) {
+      if (productResult.insertedIds.has(productId)) continue;
+      setStock.run(Math.max(0, qty + (pendingStock.get(productId) || 0)), productId);
+    }
     counts.productTaxes = applyProductTaxes(
       db,
       mapProductTaxLinks(snapshot.productTaxes, snapshot.products),
@@ -135,6 +143,7 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
     );
     counts.counters = applyCounters(db, snapshot.counters);
     applyStoreProfile(db, snapshot.company, snapshot.branch, snapshot.policies);
+    counts.notifications = applyCloudNotifications(db, snapshot.notifications);
 
     const tenantId = snapshot.tenant?.id ?? snapshot.tenant?.tenantId ?? null;
     const branchId = snapshot.branch?.id ?? snapshot.branch?.branchId ?? null;
@@ -340,7 +349,11 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
   const { childParentMap, roots, children } = split;
   const rootIds = new Set(roots.map((category) => category.id).filter(Boolean));
   const subcategoryIds = new Set(children.map((category) => category.id).filter(Boolean));
-  const fallbackCategoryId = roots[0]?.id ?? null;
+  const fallbackCategoryId =
+    roots[0]?.id ?? db.prepare('SELECT id FROM categories WHERE is_active = 1 ORDER BY sort_order LIMIT 1').get()?.id ?? null;
+  // Delta payloads carry only *changed* categories; known local ones are just as valid.
+  for (const r of db.prepare('SELECT id FROM categories').all()) rootIds.add(r.id);
+  for (const r of db.prepare('SELECT id FROM subcategories').all()) subcategoryIds.add(r.id);
 
   // Pre-map category hints from products that already carry categoryId (for children)
   const categoryByProductId = new Map();
@@ -361,6 +374,7 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
   };
 
   const offerExists = db.prepare(`SELECT 1 AS ok FROM offers WHERE id = ? LIMIT 1`);
+  const pendingStock = collectPendingStockDeltas(db);
 
   const stmt = db.prepare(
     `
@@ -449,7 +463,7 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
       price: row.price,
       discount: row.discount,
       offerId,
-      stock: row.stock,
+      stock: Math.max(0, row.stock + (pendingStock.get(row.id) || 0)),
       isPopular: row.isPopular,
       imageUrl: row.imageUrl,
       isActive: row.isActive,
@@ -757,6 +771,33 @@ function readOutboxInvoiceKey(payloadText) {
   }
 }
 
+// Cloud stock excludes sales still in the outbox; re-apply them so a pull never "restores" sold units.
+function collectPendingStockDeltas(db) {
+  const rows = db
+    .prepare(
+      `SELECT event_type AS eventType, payload FROM sync_outbox
+       WHERE sync_status IN ('pending', 'rejected') AND event_type IN ('sale', 'refund')`
+    )
+    .all();
+  const deltas = new Map();
+  for (const row of rows) {
+    let lines = [];
+    try {
+      const payload = JSON.parse(row.payload);
+      lines = payload?.lines ?? payload?.items ?? [];
+    } catch {
+      continue;
+    }
+    const sign = row.eventType === 'refund' ? 1 : -1;
+    for (const line of Array.isArray(lines) ? lines : []) {
+      const id = line?.productId ?? line?.product_id;
+      const qty = Number(line?.quantity ?? line?.qty) || 0;
+      if (id && qty) deltas.set(id, (deltas.get(id) || 0) + sign * qty);
+    }
+  }
+  return deltas;
+}
+
 function collectPendingOutboxInvoiceKeys(db) {
   const rows = db
     .prepare(
@@ -1038,4 +1079,32 @@ function bumpInvoiceIdCounter(db) {
 
 export function markBootstrapDone() {
   return syncMetaModel.updateSyncMeta({ bootstrapDone: true });
+}
+
+// Cloud → POS notices (e.g. holiday announced). Idempotent via id "cloud:<cloudId>"; local read state is never overwritten.
+function applyCloudNotifications(db, notifications = []) {
+  const findEmployee = db.prepare(`SELECT id, role FROM employees WHERE id = ? OR user_id = ? LIMIT 1`);
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO notifications (id, employee_id, source, audience, title, body, is_read, created_at)
+     VALUES (@id, @employeeId, 'admin', @audience, @title, @body, @isRead, @createdAt)`
+  );
+  let count = 0;
+  for (const n of notifications) {
+    if (!n?.id || !n.title) continue;
+    const employee = findEmployee.get(n.recipientUserId, n.recipientUserId);
+    if (!employee) continue;
+    const createdAt = Number.isFinite(Date.parse(n.createdAt))
+      ? new Date(n.createdAt).toISOString().slice(0, 19).replace('T', ' ')
+      : new Date().toISOString().slice(0, 19).replace('T', ' ');
+    count += insert.run({
+      id: `cloud:${n.id}`,
+      employeeId: employee.id,
+      audience: employee.role === 'admin' ? 'admin' : 'cashier',
+      title: String(n.title).slice(0, 200),
+      body: n.body ? String(n.body).slice(0, 2000) : null,
+      isRead: n.isRead ? 1 : 0,
+      createdAt,
+    }).changes;
+  }
+  return count;
 }

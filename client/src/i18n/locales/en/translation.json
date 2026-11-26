@@ -27,6 +27,7 @@
     "setupRequired": "Setup required",
     "syncIssuesWithCount": "Sync issues ({{count}})",
     "syncIssues": "Sync issues",
+    "cloudReauth": "Cloud login expired",
     "pendingWithCount": "Pending ({{count}})",
     "pendingUpload": "Pending upload",
     "synced": "Synced",

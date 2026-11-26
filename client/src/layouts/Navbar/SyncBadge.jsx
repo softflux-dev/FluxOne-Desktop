@@ -46,6 +46,7 @@ export function SyncBadge() {
   const {
     pendingOutbox,
     failedOutbox,
+    cloudAuthRequired,
     failedEvents,
     pendingByType,
     lastPullAt,
@@ -117,6 +118,9 @@ export function SyncBadge() {
   } else if (!bootstrapDone) {
     label = t('syncBadge.setupRequired')
     tone = 'amber'
+  } else if (cloudAuthRequired) {
+    label = t('syncBadge.cloudReauth')
+    tone = 'red'
   } else if (hasFailures) {
     label = pendingLabel
       ? t('syncBadge.syncIssuesWithCount', { count: pendingLabel })
