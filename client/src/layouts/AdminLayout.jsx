@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import { AdminTopNav } from '@/layouts/Navbar/AdminTopNav'
 import SessionLockModal from '@/components/shared/SessionLockModal'
+import SyncSignalGate from '@/components/shared/SyncSignalGate'
 import { isDesktopDevToolsDisabled } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 
@@ -20,6 +21,7 @@ export default function AdminLayout() {
         <Outlet />
       </main>
       <SessionLockModal />
+      <SyncSignalGate />
     </div>
   )
 }

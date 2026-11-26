@@ -13,6 +13,7 @@ export const ENDPOINTS = {
   },
   sync: '/sync',
   syncStatus: '/sync/status',
+  syncSignal: '/sync/signal',
   syncBootstrap: '/sync/bootstrap',
   relinkCloud: '/setup/relink-cloud',
   setup: {

@@ -265,6 +265,15 @@ export async function ensureValidSession() {
   return meta.accessToken;
 }
 
+// Long-lived authorized GET (SSE). No timeout; caller reads response.body.
+export async function openStream(path, query = {}) {
+  const accessToken = await ensureValidSession();
+  const url = buildUrl(getConfiguredApiBase(), path, query);
+  return fetch(url, {
+    headers: { Accept: 'text/event-stream', Authorization: `Bearer ${accessToken}` },
+  });
+}
+
 export async function getBootstrap(branchId) {
   const resolvedBranchId = branchId || syncMetaModel.getSyncMeta()?.branchId;
   if (!resolvedBranchId) {

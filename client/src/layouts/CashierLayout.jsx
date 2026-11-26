@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import { TopNav } from '@/layouts/Navbar/TopNav'
 import SessionLockModal from '@/components/shared/SessionLockModal'
+import SyncSignalGate from '@/components/shared/SyncSignalGate'
 import { isDesktopDevToolsDisabled } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 
@@ -24,6 +25,7 @@ export default function CashierLayout() {
       </main>
       {/* Reusable lock overlay (POS + invoices + any cashier route) */}
       <SessionLockModal />
+      <SyncSignalGate />
     </div>
   )
 }

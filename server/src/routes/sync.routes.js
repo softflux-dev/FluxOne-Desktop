@@ -7,6 +7,7 @@ const router = Router();
 
 // Status — works offline (meta + outbox counts)
 router.get('/status', requireAuth, syncController.status);
+router.get('/signal', requireAuth, syncController.signal);
 
 // Sync cycle or first bootstrap — online preferred; offline OK after bootstrap
 router.post('/', requireAuth, syncController.sync);
