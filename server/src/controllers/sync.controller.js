@@ -21,6 +21,7 @@ import {
   isCloudError,
 } from '../modules/sync/cloudErrors.js';
 import * as syncService from '../modules/sync/syncService.js';
+import { clearSyncSignal, getSyncSignal } from '../modules/sync/pushListener.js';
 
 function publicMeta(meta) {
   if (!meta) return null;
@@ -37,7 +38,13 @@ function publicMeta(meta) {
   };
 }
 
+// GET /api/sync/signal — cloud pushed "sync required"; UI shows pop-up, then locks after the window
+export function signal(req, res) {
+  return success(res, getSyncSignal());
+}
+
 function finishSessionSync(req, source, details = {}) {
+  if (source === 'cloud') clearSyncSignal(); // offline cache sync must not drop a pending cloud signal
   const snapshot = syncModel.getCatalogSnapshot();
   return syncModel.runSyncTransaction(() => {
     const session = syncModel.markSessionSynced(req.auth.sessionId);

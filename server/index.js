@@ -2,6 +2,7 @@ import config from './src/config/index.js';
 import { connectDb, closeDb } from './src/config/database.js';
 import { migrate } from './src/database/migrate.js';
 import app from './src/app.js';
+import { startPushListener } from './src/modules/sync/pushListener.js';
 
 try {
   connectDb();
@@ -14,6 +15,7 @@ try {
 }
 
 const server = app.listen(config.port, () => {
+  startPushListener();
   console.log(`FluxOne server running on port ${config.port} (${config.env})`);
   if (process.env.CLIENT_DIST_PATH) {
     console.log(`Serving UI from ${process.env.CLIENT_DIST_PATH}`);

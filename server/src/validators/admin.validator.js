@@ -57,7 +57,7 @@ export const updateEmployeeSchema = z
 
 export const updateProductSchema = z
   .object({
-    price: z.coerce.number().finite().nonnegative().optional(),
+    price: z.coerce.number().finite().positive('Price must be greater than zero').optional(),
     discount: z.coerce.number().finite().nonnegative().optional(),
     taxRuleIds: z.array(z.string().trim().min(1)).optional(),
     taxRates: z
