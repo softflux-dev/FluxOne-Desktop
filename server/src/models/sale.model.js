@@ -289,7 +289,7 @@ export function removeItem(lineId, tabId) {
   return ok;
 }
 
-// Shared product tax fetch — same query as catalog.model (active rules only)
+// Shared product tax fetch — every linked rule counts, same as cloud Tax & Profit (cloud has no inactive taxes)
 export function getProductTaxes(productId) {
   return catalogGetProductTaxes(productId);
 }
