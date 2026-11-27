@@ -1,6 +1,7 @@
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney } from '@/lib/formatCurrency'
+import { finalUnitPrice } from '@/lib/cartMath'
 import {
   Table,
   TableBody,
@@ -29,6 +30,7 @@ export default function ItemTable({ products, onOpen }) {
             <TableHead>{t('itemsRate.colCategory')}</TableHead>
             <TableHead>{t('itemsRate.colSellingPrice')}</TableHead>
             <TableHead>{t('itemsRate.colDiscount')}</TableHead>
+            <TableHead>{t('itemsRate.colFinalPrice')}</TableHead>
             <TableHead>{t('itemsRate.colAction')}</TableHead>
           </TableRow>
         </TableHeader>
@@ -74,6 +76,9 @@ export default function ItemTable({ products, onOpen }) {
                 </TableCell>
                 <TableCell>
                   {p.discountPct ? `${p.discountPct}%` : t('shared.emDash')}
+                </TableCell>
+                <TableCell className="whitespace-nowrap font-semibold">
+                  {formatMoney(finalUnitPrice(p))}
                 </TableCell>
                 <TableCell>
                   <Button

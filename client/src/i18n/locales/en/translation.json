@@ -609,6 +609,7 @@
     "colNameImage": "Name / Image",
     "colCategory": "Category",
     "colSellingPrice": "Selling price",
+    "colFinalPrice": "Final price",
     "colDiscount": "Discount",
     "colAction": "Action",
     "productImageAlt": "Product Image",

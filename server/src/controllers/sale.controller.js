@@ -125,7 +125,8 @@ export function addItem(req, res) {
         name: product.name,
         qty,
         unitPrice: product.price,
-        discount: product.discount || 0,
+        // sale_tab_items.discount is a per-unit amount; product.discount is a percent
+        discount: (Number(product.price) * (Number(product.discount) || 0)) / 100,
       });
     });
 

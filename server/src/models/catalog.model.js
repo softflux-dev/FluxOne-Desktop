@@ -159,7 +159,7 @@ export function getProductTaxes(productId) {
       `
     SELECT tr.id, tr.name, tr.rate
     FROM product_taxes pt
-    JOIN tax_rules tr ON tr.id = pt.tax_rule_id AND tr.is_active = 1
+    JOIN tax_rules tr ON tr.id = pt.tax_rule_id
     WHERE pt.product_id = ?
     ORDER BY tr.name ASC
   `
@@ -176,7 +176,7 @@ export function getTaxesForProducts(productIds) {
       `
       SELECT pt.product_id AS productId, tr.id, tr.name, tr.rate
       FROM product_taxes pt
-      JOIN tax_rules tr ON tr.id = pt.tax_rule_id AND tr.is_active = 1
+      JOIN tax_rules tr ON tr.id = pt.tax_rule_id
       WHERE pt.product_id IN (${placeholders})
       ORDER BY tr.name ASC
     `

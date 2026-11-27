@@ -289,7 +289,7 @@ export function removeItem(lineId, tabId) {
   return ok;
 }
 
-// Shared product tax fetch — same query as catalog.model (active rules only)
+// Shared product tax fetch — every linked rule counts, same as cloud Tax & Profit (cloud has no inactive taxes)
 export function getProductTaxes(productId) {
   return catalogGetProductTaxes(productId);
 }
@@ -297,6 +297,7 @@ export function getProductTaxes(productId) {
 export function computeTotals(items) {
   let actual = 0;
   let afterDiscount = 0;
+  let billTotal = 0;
   const taxMap = new Map();
   const taxCache = new Map();
   const lineDetails = [];
@@ -316,7 +317,9 @@ export function computeTotals(items) {
       taxCache.set(line.productId, taxes);
     }
     let lineTax = 0;
+    let unitTax = 0;
     for (const tax of taxes) {
+      unitTax += (Math.max(0, unit - disc) * Number(tax.rate)) / 100;
       const amount = (lineNet * Number(tax.rate)) / 100;
       lineTax += amount;
       const prev = taxMap.get(tax.id) || {
@@ -335,6 +338,8 @@ export function computeTotals(items) {
       lineTax,
       lineTotal: lineNet + lineTax,
     });
+    // Same as cloud Final price: each unit rounded to whole currency, then × qty
+    billTotal += Math.round(Math.max(0, unit - disc) + unitTax) * qty;
   }
 
   const taxes = [...taxMap.values()].map((t) => ({
@@ -347,7 +352,7 @@ export function computeTotals(items) {
     afterDiscount,
     taxes,
     taxTotal,
-    total: Math.round(afterDiscount + taxTotal),
+    total: billTotal,
     discountTotal: actual - afterDiscount,
     lineDetails,
   };
