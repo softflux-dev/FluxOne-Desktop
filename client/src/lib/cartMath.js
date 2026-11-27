@@ -33,7 +33,11 @@ export function cartTotals(items) {
   const tax1 = active.reduce((s, i) => s + i.unitPrice * i.qty * (i.tax1Rate || 0), 0)
   const tax2 = active.reduce((s, i) => s + i.unitPrice * i.qty * (i.tax2Rate || 0), 0)
   const tax = tax1 + tax2
-  const total = after + tax
+  // Same as cloud Final price: each unit rounded to whole currency, then × qty
+  const total = active.reduce(
+    (s, i) => s + Math.round(i.unitPrice * (1 + (i.tax1Rate || 0) + (i.tax2Rate || 0))) * i.qty,
+    0,
+  )
   return {
     actual,
     discount,
@@ -41,10 +45,19 @@ export function cartTotals(items) {
     tax1,
     tax2,
     tax,
-    total: Math.round(total),
+    total,
     active,
     subtotal: after,
   }
+}
+
+// Per-unit Final price shown to the admin: selling → −discount% → +tax% (matches cloud Tax & Profit)
+export function finalUnitPrice(p) {
+  return Math.round(
+    (Number(p.price) || 0) *
+      (1 - (Number(p.discountPct) || 0) / 100) *
+      (1 + (p.tax1Rate || 0) + (p.tax2Rate || 0)),
+  )
 }
 
 /** Stock tone only — translate display text in UI with useTranslation. */
