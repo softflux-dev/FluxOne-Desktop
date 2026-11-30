@@ -92,7 +92,10 @@ export function create(req, res) {
       } else {
         // Partial — keep Sale/Exchange type; recompute from remaining lines only
         const subtotal = money(
-          remaining.reduce((s, i) => s + (Number(i.lineTotal) - Number(i.tax)), 0)
+          remaining.reduce(
+            (s, i) => s + (Number(i.unitPrice) - Number(i.discount || 0)) * Number(i.qty),
+            0
+          )
         );
         const discount = money(
           remaining.reduce((s, i) => s + Number(i.discount || 0) * Number(i.qty), 0)

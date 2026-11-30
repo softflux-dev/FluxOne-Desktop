@@ -1,5 +1,5 @@
 /**
- * Invoices ù list, detail, print payload, header updates, history
+ * Invoices ÔøΩ list, detail, print payload, header updates, history
  */
 import { connectDb } from '../config/database.js';
 import {
@@ -87,7 +87,7 @@ export function getStoreProfile() {
       .prepare(
         `
       SELECT name, contact_phone AS contactPhone, contact_email AS contactEmail,
-             address, warning_message AS warningMessage,
+             address, logo_url AS logoUrl, warning_message AS warningMessage,
              return_instructions AS returnInstructions, currency
       FROM store_profile
       WHERE id = 'store'

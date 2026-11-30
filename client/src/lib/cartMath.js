@@ -1,4 +1,5 @@
 import { TAX1_RATE } from '@/config/products'
+import { priceBreakdown } from '@/lib/priceMath'
 import { LOW_STOCK_THRESHOLD } from '@/lib/constants'
 import i18n from '@/i18n'
 
@@ -34,10 +35,10 @@ export function cartTotals(items) {
   const tax2 = active.reduce((s, i) => s + i.unitPrice * i.qty * (i.tax2Rate || 0), 0)
   const tax = tax1 + tax2
   // Same as cloud Final price: each unit rounded to whole currency, then × qty
-  const total = active.reduce(
-    (s, i) => s + Math.round(i.unitPrice * (1 + (i.tax1Rate || 0) + (i.tax2Rate || 0))) * i.qty,
-    0,
-  )
+  const total = active.reduce((s, i) => {
+    const pct = i.actualPrice > 0 ? ((i.discountAmt || 0) / i.actualPrice) * 100 : 0
+    return s + priceBreakdown(i.actualPrice, pct, ((i.tax1Rate || 0) + (i.tax2Rate || 0)) * 100).final * i.qty
+  }, 0)
   return {
     actual,
     discount,
@@ -53,11 +54,13 @@ export function cartTotals(items) {
 
 // Per-unit Final price shown to the admin: selling → −discount% → +tax% (matches cloud Tax & Profit)
 export function finalUnitPrice(p) {
-  return Math.round(
-    (Number(p.price) || 0) *
-      (1 - (Number(p.discountPct) || 0) / 100) *
-      (1 + (p.tax1Rate || 0) + (p.tax2Rate || 0)),
-  )
+  return unitBreakdown(p).final
+}
+
+// Per-unit breakdown for the admin item table: discounted, taxAmount, taxPct, final, rounding
+export function unitBreakdown(p) {
+  const taxPct = Math.round(((p.tax1Rate || 0) + (p.tax2Rate || 0)) * 10000) / 100
+  return { taxPct, ...priceBreakdown(p.price, p.discountPct, taxPct) }
 }
 
 /** Stock tone only — translate display text in UI with useTranslation. */
