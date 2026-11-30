@@ -20,15 +20,14 @@ import {
   selectAdminProductById,
 } from '@/rtk/features/admin/adminSlice'
 
-/** Product tax rate as percentage (17 = 17%). */
-function taxPctFromProduct(source, slot) {
+/** Total product tax as one percentage (17 = 17%); several cloud taxes are summed, like cloud Tax & Profit. */
+function taxPctFromProduct(source) {
   const taxes = source?.taxes
-  if (Array.isArray(taxes) && taxes[slot]) {
-    return Number(taxes[slot].rate) || 0
+  if (Array.isArray(taxes) && taxes.length) {
+    return Math.round(taxes.reduce((s, t) => s + (Number(t.rate) || 0), 0) * 100) / 100
   }
-  const frac = slot === 0 ? source?.tax1Rate : source?.tax2Rate
-  if (!frac) return 0
-  return Math.round(Number(frac) * 10000) / 100
+  const frac = (Number(source?.tax1Rate) || 0) + (Number(source?.tax2Rate) || 0)
+  return Math.round(frac * 10000) / 100
 }
 
 /** Keep tax % between 0 and 100 while typing. */
@@ -57,8 +56,7 @@ export default function ItemEditDialog({ product, open, onClose }) {
   const [form, setForm] = useState({
     price: 0,
     discountPct: 0,
-    tax1Pct: '',
-    tax2Pct: '',
+    taxPct: '',
   })
 
   useEffect(() => {
@@ -66,8 +64,7 @@ export default function ItemEditDialog({ product, open, onClose }) {
     setForm({
       price: source.price,
       discountPct: source.discountPct || 0,
-      tax1Pct: taxPctFromProduct(source, 0),
-      tax2Pct: taxPctFromProduct(source, 1),
+      taxPct: taxPctFromProduct(source),
     })
   }, [source])
 
@@ -79,16 +76,15 @@ export default function ItemEditDialog({ product, open, onClose }) {
 
   const handleSave = async () => {
     if (!product) return
-    const tax1 = Number(form.tax1Pct) || 0
-    const tax2 = Number(form.tax2Pct) || 0
-    if (tax1 > 100 || tax2 > 100) {
+    const tax = Number(form.taxPct) || 0
+    if (tax > 100) {
       toast.error(t('itemsRate.taxRangeError'))
       return
     }
     const result = await updateProductRates(product.id, {
       price: form.price,
       discountPct: form.discountPct,
-      taxRates: [tax1, tax2],
+      taxRates: [tax],
     })
     if (!result.success) {
       toast.error(result.error)
@@ -160,32 +156,17 @@ export default function ItemEditDialog({ product, open, onClose }) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="tax1Pct" className="font-semibold">
-              {t('itemsRate.tax1PctLabel')}
+            <Label htmlFor="taxPct" className="font-semibold">
+              {t('itemsRate.taxPctLabel')}
             </Label>
             <Input
-              id="tax1Pct"
+              id="taxPct"
               type="number"
               min={0}
               max={100}
               step={0.01}
-              value={form.tax1Pct}
-              onChange={(e) => setTax('tax1Pct', e.target.value)}
-              className="h-11"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="tax2Pct" className="font-semibold">
-              {t('itemsRate.tax2PctLabel')}
-            </Label>
-            <Input
-              id="tax2Pct"
-              type="number"
-              min={0}
-              max={100}
-              step={0.01}
-              value={form.tax2Pct}
-              onChange={(e) => setTax('tax2Pct', e.target.value)}
+              value={form.taxPct}
+              onChange={(e) => setTax('taxPct', e.target.value)}
               className="h-11"
             />
           </div>

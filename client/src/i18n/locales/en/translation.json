@@ -619,6 +619,7 @@
     "dialogTitle": "Item rates — {{sku}}",
     "sellingPriceLabel": "Selling price (Rs.)",
     "discountPctLabel": "Discount %",
+    "taxPctLabel": "Tax %",
     "tax1PctLabel": "Tax 1 %",
     "tax2PctLabel": "Tax 2 %",
     "taxHint": "Enter tax as a percentage (e.g. 17 for 17%). Use 0 for no tax. Max 100%.",

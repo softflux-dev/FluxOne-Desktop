@@ -618,6 +618,7 @@
     "dialogTitle": "آئٹم ریٹس — {{sku}}",
     "sellingPriceLabel": "فروخت قیمت (روپے)",
     "discountPctLabel": "رعایت %",
+    "taxPctLabel": "ٹیکس %",
     "tax1PctLabel": "ٹیکس ۱ %",
     "tax2PctLabel": "ٹیکس ۲ %",
     "taxHint": "ٹیکس فیصد میں درج کریں (مثلاً ۱۷ برائے ۱۷٪)۔ بغیر ٹیکس کے لیے ۰۔ زیادہ سے زیادہ ۱۰۰٪۔",
