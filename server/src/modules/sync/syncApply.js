@@ -890,10 +890,11 @@ function upsertInvoiceFromCloud(db, sale) {
   const remainingLines = items.filter((item) => !(item.isReturned || item.is_returned));
   const itemCount = remainingLines.length;
 
-  const subtotal = num(sale.subtotal);
   const discount = num(sale.discount);
   const tax = num(sale.tax);
   const total = num(sale.total);
+  // Older cloud rows carry subtotal 0 — never let that wipe a real subtotal (rebuild it from total − tax)
+  const subtotal = num(sale.subtotal) || (total > 0 ? Math.round((total - tax) * 100) / 100 : 0);
   const tendered = num(sale.paidAmount ?? sale.paid_amount ?? sale.tendered, total);
   const netDue = num(sale.netDue ?? sale.net_due, total);
   const changeDue = num(sale.changeDue ?? sale.change_due, 0);
@@ -923,7 +924,8 @@ function upsertInvoiceFromCloud(db, sale) {
       type = excluded.type,
       payment_status = excluded.payment_status,
       item_count = excluded.item_count,
-      subtotal = excluded.subtotal,
+      subtotal = CASE WHEN excluded.subtotal = 0 AND invoices.subtotal > 0 AND excluded.total > 0
+                      THEN invoices.subtotal ELSE excluded.subtotal END,
       discount = excluded.discount,
       tax = excluded.tax,
       total = excluded.total,

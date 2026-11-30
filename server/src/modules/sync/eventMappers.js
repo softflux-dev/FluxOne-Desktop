@@ -76,6 +76,8 @@ export function mapInvoiceToSaleEvent(invoice, items, employee, counter = null, 
     lines,
     // Keep items[] alias for older cloud builds during rollout.
     items: lines,
+    // subtotal (after discount, before tax) — cloud stored 0 for every sale while this was missing
+    subtotal: invoice.subtotal ?? 0,
     discountAmount: invoice.discount ?? 0,
     taxAmount: invoice.tax ?? 0,
     finalAmount: invoice.total,
