@@ -3,6 +3,7 @@ import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { STORE_PROFILE } from '@/config/products'
 import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
+import { useSlipLogo } from '@/lib/slipLogo'
 import {
   isPolicyTitleList,
   normalizeStoreForSlip,
@@ -96,6 +97,7 @@ function SlipRow({ label, value, bold = false }) {
 /** Printable receipt body — shared by modal + window.print + PDF capture */
 export default function ReceiptSlip({ invoice, store }) {
   const { t } = useTranslation()
+  const logo = useSlipLogo(normalizeStoreForSlip(store || invoice?.store)?.logoUrl)
   if (!invoice) return null
 
   // Prefer API/invoice store; STORE_PROFILE only when no store payload yet
@@ -131,6 +133,14 @@ export default function ReceiptSlip({ invoice, store }) {
     : ''
 
   const activeItems = (invoice.items || []).filter((i) => !i.returned)
+  const slipRounding =
+    Math.round(
+      (Number(invoice.total || 0) -
+        Number(invoice.subtotal || 0) -
+        Number(invoice.tax1 || 0) -
+        Number(invoice.tax2 || 0)) *
+        100,
+    ) / 100
 
   return (
     <div
@@ -148,6 +158,13 @@ export default function ReceiptSlip({ invoice, store }) {
     >
       {/* Header — store identity */}
       <div className="text-center">
+        {logo ? (
+          <img
+            src={logo}
+            alt=""
+            className="mx-auto mb-1 max-h-14 max-w-[180px] object-contain"
+          />
+        ) : null}
         <h2 className="text-base font-bold text-black">{slipStore.name}</h2>
         {slipStore.address ? (
           <p className="mt-0.5 text-[11px] text-neutral-500">{slipStore.address}</p>
@@ -248,6 +265,13 @@ export default function ReceiptSlip({ invoice, store }) {
             label={t('receipt.labelTax2')}
             value={formatMoneyExact(invoice.tax2 || 0)}
           />
+          {/* Final is rounded to whole currency per unit; show the difference so the slip adds up */}
+          {Math.abs(slipRounding) >= 0.005 && Math.abs(slipRounding) < 1 ? (
+            <SlipRow
+              label={t('receipt.labelRounding')}
+              value={formatMoneyExact(slipRounding)}
+            />
+          ) : null}
         </tbody>
       </table>
 

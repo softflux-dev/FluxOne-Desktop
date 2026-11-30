@@ -3,6 +3,7 @@
  * Persist across lock; wiped when cash drawer closes.
  */
 import { connectDb } from '../config/database.js';
+import { priceBreakdown } from '../lib/priceMath.js';
 import { ERROR_CODE } from '../config/constants.js';
 import { getProductTaxes as catalogGetProductTaxes } from './catalog.model.js';
 
@@ -294,6 +295,10 @@ export function getProductTaxes(productId) {
   return catalogGetProductTaxes(productId);
 }
 
+const r2 = (n) => Math.round(n * 100) / 100;
+
+// Bill math = cloud pricing rule (priceMath.js): per-UNIT Final rounded to whole currency, then × qty.
+// line.discount is a per-unit amount; its percent is recovered exactly (percents have ≤ 2 decimals).
 export function computeTotals(items) {
   let actual = 0;
   let afterDiscount = 0;
@@ -307,53 +312,45 @@ export function computeTotals(items) {
     if (qty <= 0) continue;
     const unit = Number(line.unitPrice);
     const disc = Number(line.discount || 0);
-    const lineActual = unit * qty;
-    const lineNet = Math.max(0, unit - disc) * qty;
-    actual += lineActual;
-    afterDiscount += lineNet;
+    const pct = unit > 0 ? Math.round((disc / unit) * 10000) / 100 : 0;
     let taxes = taxCache.get(line.productId);
     if (!taxes) {
       taxes = getProductTaxes(line.productId);
       taxCache.set(line.productId, taxes);
     }
-    let lineTax = 0;
-    let unitTax = 0;
-    for (const tax of taxes) {
-      unitTax += (Math.max(0, unit - disc) * Number(tax.rate)) / 100;
-      const amount = (lineNet * Number(tax.rate)) / 100;
-      lineTax += amount;
-      const prev = taxMap.get(tax.id) || {
-        id: tax.id,
-        name: tax.name,
-        rate: tax.rate,
-        amount: 0,
-      };
-      prev.amount += amount;
+    const totalRate = taxes.reduce((sum, tax) => sum + Number(tax.rate), 0);
+    const b = priceBreakdown(unit, pct, totalRate);
+
+    // Split the combined unit tax across rules (2 decimals each; last rule takes the remainder)
+    let left = b.taxAmount;
+    taxes.forEach((tax, i) => {
+      const share =
+        i === taxes.length - 1 ? left : priceBreakdown(unit, pct, Number(tax.rate)).taxAmount;
+      left = r2(left - share);
+      const prev = taxMap.get(tax.id) || { id: tax.id, name: tax.name, rate: tax.rate, amount: 0 };
+      prev.amount = r2(prev.amount + share * qty);
       taxMap.set(tax.id, prev);
-    }
-    lineDetails.push({
-      ...line,
-      qty,
-      lineNet,
-      lineTax,
-      lineTotal: lineNet + lineTax,
     });
-    // Same as cloud Final price: each unit rounded to whole currency, then × qty
-    billTotal += Math.round(Math.max(0, unit - disc) + unitTax) * qty;
+
+    const lineNet = r2(b.discounted * qty);
+    const lineTax = r2(b.taxAmount * qty);
+    const lineTotal = b.final * qty; // what the customer pays — refunds must return exactly this
+    actual += unit * qty;
+    afterDiscount += lineNet;
+    billTotal += lineTotal;
+    lineDetails.push({ ...line, qty, lineNet, lineTax, lineTotal });
   }
 
-  const taxes = [...taxMap.values()].map((t) => ({
-    ...t,
-    amount: t.amount,
-  }));
-  const taxTotal = taxes.reduce((s, t) => s + t.amount, 0);
+  const taxes = [...taxMap.values()];
+  const taxTotal = r2(taxes.reduce((sum, t) => sum + t.amount, 0));
   return {
-    actual,
-    afterDiscount,
+    actual: r2(actual),
+    afterDiscount: r2(afterDiscount),
     taxes,
     taxTotal,
     total: billTotal,
-    discountTotal: actual - afterDiscount,
+    rounding: r2(billTotal - afterDiscount - taxTotal),
+    discountTotal: r2(actual - afterDiscount),
     lineDetails,
   };
 }
@@ -497,7 +494,7 @@ export function getStoreProfile() {
       .prepare(
         `
       SELECT name, contact_phone AS contactPhone, contact_email AS contactEmail,
-             address, warning_message AS warningMessage,
+             address, logo_url AS logoUrl, warning_message AS warningMessage,
              return_instructions AS returnInstructions, currency
       FROM store_profile WHERE id = 'store'
     `

@@ -673,7 +673,7 @@ function applyStoreProfile(db, company, branch = null, policies = null) {
     INSERT INTO store_profile (
       id, name, branch, contact_phone, contact_email, address,
       warning_message, return_instructions,
-      shop_open_time, shop_close_time, currency, updated_at
+      shop_open_time, shop_close_time, currency, logo_url, updated_at
     ) VALUES (
       'store',
       COALESCE(@name, ''),
@@ -686,6 +686,7 @@ function applyStoreProfile(db, company, branch = null, policies = null) {
       COALESCE(@shopOpenTime, '09:00'),
       COALESCE(@shopCloseTime, '18:00'),
       COALESCE(@currency, 'PKR'),
+      @logoUrl,
       datetime('now')
     )
     ON CONFLICT(id) DO UPDATE SET
@@ -705,6 +706,7 @@ function applyStoreProfile(db, company, branch = null, policies = null) {
       shop_open_time = COALESCE(excluded.shop_open_time, store_profile.shop_open_time),
       shop_close_time = COALESCE(excluded.shop_close_time, store_profile.shop_close_time),
       currency = COALESCE(excluded.currency, store_profile.currency),
+      logo_url = COALESCE(excluded.logo_url, store_profile.logo_url),
       updated_at = datetime('now')
   `
   ).run({
@@ -718,6 +720,7 @@ function applyStoreProfile(db, company, branch = null, policies = null) {
     shopOpenTime: profile.shopOpenTime,
     shopCloseTime: profile.shopCloseTime,
     currency: profile.currency,
+    logoUrl: profile.logoUrl ?? null,
     applyFooter,
   });
 }

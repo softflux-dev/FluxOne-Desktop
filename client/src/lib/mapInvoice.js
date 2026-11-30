@@ -8,6 +8,7 @@ export function normalizeStoreForSlip(store) {
     name: store.name || '',
     branch: store.branch || store.contactEmail || '',
     address: store.address || '',
+    logoUrl: store.logoUrl || '',
     phone: store.phone || store.contactPhone || '',
     warning: store.warning || store.warningMessage || '',
     returnInstructions: store.returnInstructions || '',

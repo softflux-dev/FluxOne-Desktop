@@ -1,11 +1,11 @@
 /**
- * Store profile — invoice footer (contact, warning, return instructions)
+ * Store profile ï¿½ invoice footer (contact, warning, return instructions)
  */
 import { connectDb } from '../config/database.js';
 
 const PROFILE_SELECT = `
   SELECT name, contact_phone AS contactPhone, contact_email AS contactEmail,
-         address, warning_message AS warningMessage,
+         address, logo_url AS logoUrl, warning_message AS warningMessage,
          return_instructions AS returnInstructions,
          shop_open_time AS shopOpenTime, shop_close_time AS shopCloseTime,
          currency

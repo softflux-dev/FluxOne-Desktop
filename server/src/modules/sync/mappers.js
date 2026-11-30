@@ -487,6 +487,8 @@ export function mapCompanyToStoreProfile(company = {}, branch = null) {
   const companyAddress = hasCompany ? (company.address ?? null) : null;
   const branchAddress = hasBranch ? (branch.address ?? null) : null;
 
+  const companyLogo = hasCompany ? (company.logoUrl ?? company.logo_url ?? null) : null;
+
   const companyEmail = hasCompany
     ? (company.email ?? company.contactEmail ?? company.contact_email ?? null)
     : null;
@@ -534,6 +536,7 @@ export function mapCompanyToStoreProfile(company = {}, branch = null) {
       ? (company.closeTime ?? company.close_time ?? company.shopCloseTime ?? null)
       : null,
     currency: hasCompany ? (company.currency ?? null) : null,
+    logoUrl: companyLogo,
     applyFooterText: hasCompany,
   };
 }

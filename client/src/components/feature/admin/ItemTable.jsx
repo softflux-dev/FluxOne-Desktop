@@ -1,7 +1,7 @@
 import { Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney } from '@/lib/formatCurrency'
-import { finalUnitPrice } from '@/lib/cartMath'
+import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
+import { unitBreakdown } from '@/lib/cartMath'
 import {
   Table,
   TableBody,
@@ -29,6 +29,7 @@ export default function ItemTable({ products, onOpen }) {
             <TableHead>{t('itemsRate.colNameImage')}</TableHead>
             <TableHead>{t('itemsRate.colCategory')}</TableHead>
             <TableHead>{t('itemsRate.colSellingPrice')}</TableHead>
+            <TableHead>{t('itemsRate.colTax')}</TableHead>
             <TableHead>{t('itemsRate.colDiscount')}</TableHead>
             <TableHead>{t('itemsRate.colFinalPrice')}</TableHead>
             <TableHead>{t('itemsRate.colAction')}</TableHead>
@@ -36,6 +37,7 @@ export default function ItemTable({ products, onOpen }) {
         </TableHeader>
         <TableBody>
           {products.map((p) => {
+            const b = unitBreakdown(p)
             return (
               <TableRow key={p.id}>
                 <TableCell>
@@ -72,13 +74,19 @@ export default function ItemTable({ products, onOpen }) {
                   {p.subCategory ? ` · ${p.subCategory}` : ''}
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
-                  {formatMoney(p.price)}
+                  {formatMoneyExact(p.price)}
+                </TableCell>
+                <TableCell className="whitespace-nowrap leading-tight">
+                  <p className="font-semibold">{formatMoneyExact(b.taxAmount)}</p>
+                  <p className="text-[10px] text-muted-foreground">
+                    {b.taxPct > 0 ? `${b.taxPct}%` : t('itemsRate.taxExempt')}
+                  </p>
                 </TableCell>
                 <TableCell>
                   {p.discountPct ? `${p.discountPct}%` : t('shared.emDash')}
                 </TableCell>
                 <TableCell className="whitespace-nowrap font-semibold">
-                  {formatMoney(finalUnitPrice(p))}
+                  {formatMoney(b.final)}
                 </TableCell>
                 <TableCell>
                   <Button
