@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ImageOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { stockTone } from '@/lib/cartMath'
 import { formatMoney } from '@/lib/formatCurrency'
@@ -5,36 +7,52 @@ import { cn } from '@/lib/utils'
 import { isVariantParent } from '@/lib/variantResolve'
 import cartButtonIcon from '@/assets/pos/cart-button.svg'
 
-const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8Zm9vZHxlbnwwfHwwfHx8MA%3D%3D'
+// Pill colors per product kind and per stock tone
+const KIND_TONE = {
+  single: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+  bundle: 'bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  variant: 'bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+}
 
-// Pill colors per stock tone; "in" matches Figma green
-const PILL_TONE = {
-  parent: 'bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
-  in: 'bg-[rgba(49,255,56,0.08)] text-[#34ce3a]',
-  low: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-400',
-  out: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-400',
+const STOCK_TONE = {
+  in: 'text-[#34ce3a]',
+  low: 'text-amber-700 dark:text-amber-400',
+  out: 'text-red-700 dark:text-red-400',
+}
+
+function resolveKind(p, isParent) {
+  if (isParent) return 'variant'
+  const type = String(p.productType ?? p.product_type ?? p.type ?? '').toLowerCase()
+  const hasBundleItems = Array.isArray(p.bundleItems) && p.bundleItems.length > 0
+  if (type === 'bundle' || hasBundleItems) return 'bundle'
+  return 'single'
 }
 
 export default function ProductCard({ product: p, onSelect }) {
   const { t } = useTranslation()
+  const [imageFailed, setImageFailed] = useState(false)
   const isParent = isVariantParent(p)
   const tone = stockTone(p.stock)
   const outOfStock = !isParent && p.stock <= 0
+  const hasImage = Boolean(p.imageUrl) && !imageFailed
 
-  const pillLabel = isParent
-    ? t('pos.variantsBadge')
-    : tone === 'out'
+  const kind = resolveKind(p, isParent)
+  // Same pill, same place, for every product: Single / Bundle / Variants
+  const kindLabel =
+    kind === 'variant'
+      ? t('pos.variantsBadge')
+      : kind === 'bundle'
+        ? t('pos.bundleBadge', { defaultValue: 'Bundle' })
+        : t('pos.singleBadge', { defaultValue: 'Single' })
+
+  const stockLabel =
+    tone === 'out'
       ? t('pos.noStock')
       : tone === 'low'
         ? t('pos.lowStock', { stock: p.stock })
-        : t('pos.inStock')
+        : t('pos.availableStock', { stock: p.stock })
 
-  const availableText = isParent
-    ? t('pos.chooseVariant')
-    : tone === 'out'
-      ? pillLabel
-      : t('pos.availableStock', { stock: p.stock })
+  const availableText = isParent ? t('pos.chooseVariant') : stockLabel
 
   return (
     <button
@@ -48,16 +66,30 @@ export default function ProductCard({ product: p, onSelect }) {
         'disabled:cursor-not-allowed disabled:opacity-50',
       )}
     >
-      {/* Image */}
+      {/* Image, or a "No image" placeholder */}
       <div className="aspect-[194/109] w-full overflow-hidden rounded-[10px] bg-muted">
-        <img
-          src={p.imageUrl || FALLBACK_IMAGE}
-          alt={p.imageUrl ? p.name : t('pos.productImageAlt')}
-          className="h-full w-full object-cover"
-        />
+        {hasImage ? (
+          <img
+            src={p.imageUrl}
+            alt={p.name}
+            onError={() => setImageFailed(true)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div
+            role="img"
+            aria-label={t('pos.noImage', { defaultValue: 'No image' })}
+            className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground"
+          >
+            <ImageOff className="size-8 sm:size-9" strokeWidth={1.5} />
+            <span className="text-[11px] font-medium sm:text-xs">
+              {t('pos.noImage', { defaultValue: 'No image' })}
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Name + stock pill */}
+      {/* Name + kind badge (same place for every product) */}
       <div className="mt-1.5 flex w-full items-start justify-between gap-2 pl-1.5 sm:pl-2">
         <strong
           title={p.name}
@@ -68,10 +100,10 @@ export default function ProductCard({ product: p, onSelect }) {
         <span
           className={cn(
             'mt-0.5 inline-flex h-5 shrink-0 items-center rounded-md px-2 text-[10px] leading-none font-bold whitespace-nowrap sm:text-[11px]',
-            PILL_TONE[isParent ? 'parent' : tone],
+            KIND_TONE[kind],
           )}
         >
-          {pillLabel}
+          {kindLabel}
         </span>
       </div>
 
@@ -81,8 +113,13 @@ export default function ProductCard({ product: p, onSelect }) {
         </span>
       ) : null}
 
-      {/* Available count (or variant hint) */}
-      <span className="mt-0.5 pl-1.5 text-[11px] leading-4 text-muted-foreground sm:pl-2 sm:text-xs">
+      {/* Stock status (or variant hint) */}
+      <span
+        className={cn(
+          'mt-0.5 pl-1.5 text-[11px] leading-4 font-medium sm:pl-2 sm:text-xs',
+          isParent ? 'text-muted-foreground' : STOCK_TONE[tone],
+        )}
+      >
         {availableText}
       </span>
 
