@@ -898,7 +898,12 @@ function upsertInvoiceFromCloud(db, sale) {
   const tendered = num(sale.paidAmount ?? sale.paid_amount ?? sale.tendered, total);
   const netDue = num(sale.netDue ?? sale.net_due, total);
   const changeDue = num(sale.changeDue ?? sale.change_due, 0);
-  const createdAt = sale.soldAt ?? sale.sold_at ?? sale.createdAt ?? new Date().toISOString();
+  // same text format as invoices created on this till (datetime('now')), so ordering/filters stay consistent
+  const soldDate = new Date(sale.soldAt ?? sale.sold_at ?? sale.createdAt ?? Date.now());
+  const createdAt = (Number.isNaN(soldDate.getTime()) ? new Date() : soldDate)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19);
   const employeeId = resolveEmployeeId(db, sale.cashierUserId ?? sale.cashier_user_id ?? null);
   // Prefer null when original invoice is not restored yet (avoids FK on out-of-order sales)
   const originalInvoiceId = resolveOriginalInvoiceId(

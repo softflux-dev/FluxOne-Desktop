@@ -249,7 +249,8 @@ export function listInvoices({ date, timeFrom, timeTo, q } = {}) {
              ) AS items
       FROM invoices i
       ${where}
-      ORDER BY i.created_at DESC, i.id DESC
+      -- created_at mixes 'YYYY-MM-DD HH:MM:SS' (this till) and ISO 'T…Z' (restored from cloud): sort by time, not text
+      ORDER BY julianday(i.created_at) DESC, i.id DESC
     `
     )
     .all(params)
