@@ -121,6 +121,7 @@ export function ensureTaxRuleForRate(rate) {
     `
     INSERT INTO tax_rules (id, name, rate)
     VALUES (?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET rate = excluded.rate, is_active = 1
   `
   ).run(id, name, pct);
   return findTaxRule(id);
