@@ -3,6 +3,7 @@
  * Auth logs you in; Cash Drawer tracks the physical cash for one shift.
  */
 import { v4 as uuid } from 'uuid';
+import { moneyText } from '../lib/currencyText.js';
 import config from '../config/index.js';
 import {
   ACTIVITY_ACTION,
@@ -73,7 +74,7 @@ export function open(req, res) {
         source: NOTIFICATION_SOURCE.SYSTEM,
         audience: NOTIFICATION_AUDIENCE.CASHIER,
         title: 'Cash drawer opened',
-        body: `Opening float Rs. ${openingFloat.toFixed(2)}. Session ${id}.`,
+        body: `Opening float ${moneyText(openingFloat)}. Session ${id}.`,
       });
       return { cashDrawer: publicDrawer(drawer), saleTab: tab };
     });
@@ -173,7 +174,7 @@ export function close(req, res) {
         source: NOTIFICATION_SOURCE.SYSTEM,
         audience: NOTIFICATION_AUDIENCE.CASHIER,
         title: 'Cash drawer closed',
-        body: `Counted Rs. ${countedCash.toFixed(2)}. Variance Rs. ${variance.toFixed(2)}.`,
+        body: `Counted ${moneyText(countedCash)}. Variance ${moneyText(variance)}.`,
       });
       return publicDrawer(row);
     });

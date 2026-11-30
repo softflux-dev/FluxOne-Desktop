@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid';
+import { moneyText } from '../lib/currencyText.js';
 import {
   ACTIVITY_ACTION,
   CASH_MOVEMENT_TYPE,
@@ -129,7 +130,7 @@ export function create(req, res) {
         id: uuid(),
         invoiceId,
         actorId: req.auth.employeeId,
-        text: `Returned ${selected.length} line(s); refund Rs. ${refundAmount.toFixed(2)}`,
+        text: `Returned ${selected.length} line(s); refund ${moneyText(refundAmount)}`,
       });
 
       activityModel.insertActivity({
@@ -150,7 +151,7 @@ export function create(req, res) {
         source: NOTIFICATION_SOURCE.SYSTEM,
         audience: NOTIFICATION_AUDIENCE.CASHIER,
         title: 'Return completed',
-        body: `Invoice ${invoiceId} — refund Rs. ${refundAmount.toFixed(2)}`,
+        body: `Invoice ${invoiceId} — refund ${moneyText(refundAmount)}`,
       });
 
       outboxHooks.queueRefundEvent({

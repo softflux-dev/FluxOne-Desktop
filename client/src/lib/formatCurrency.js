@@ -1,3 +1,25 @@
+// Display currency comes from the company setting (B2B Admin Settings) via the session.
+// Nothing set / PKR → the original "Rs." so existing installs look exactly as before.
+const SYMBOLS = { USD: '$', EUR: '€', GBP: '£', SAR: '﷼' }
+let displayCurrency = 'PKR'
+
+export function setDisplayCurrency(code) {
+  displayCurrency = String(code || '').trim().toUpperCase() || 'PKR'
+}
+
+/** Prefix for money text, e.g. "Rs. ", "$", "AED ". */
+export function currencyPrefix() {
+  if (displayCurrency === 'PKR') return 'Rs. '
+  return SYMBOLS[displayCurrency] || `${displayCurrency} `
+}
+
+/** Short label for field captions, e.g. "Rs." or "$". */
+export function currencyLabel() {
+  return currencyPrefix().trim()
+}
+
+const groupingLocale = () => (displayCurrency === 'PKR' ? 'en-PK' : 'en-US')
+
 // Round to 2 decimal places (matches server money() when needed).
 export function roundMoney(n) {
   return Math.round((Number(n) || 0) * 100) / 100
@@ -11,7 +33,7 @@ export function roundMoneyInt(n) {
 /** Exact amount with 2 decimal places for intermediate display (subtotal, discount, tax). */
 export function formatMoneyExact(n) {
   const value = roundMoney(n)
-  return `Rs. ${value.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `${currencyPrefix()}${value.toLocaleString(groupingLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 /**
@@ -27,7 +49,7 @@ export function ceilMoneyInt(n) {
 // Format PKR as whole rupees (Rs. 15) — cashier cash has no decimal coins in UX.
 export function formatMoney(n) {
   const value = roundMoneyInt(n)
-  return `Rs. ${value.toLocaleString('en-PK')}`
+  return `${currencyPrefix()}${value.toLocaleString(groupingLocale())}`
 }
 
 /** Exact-amount / tender field value — integer string, never "126.5". */

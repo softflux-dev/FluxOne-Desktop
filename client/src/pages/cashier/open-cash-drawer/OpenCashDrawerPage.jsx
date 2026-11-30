@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { currencyLabel } from '@/lib/formatCurrency'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
@@ -63,7 +64,7 @@ export default function OpenCashDrawerPage() {
 
           <div className="space-y-2">
             <Label htmlFor="opening-float" className="font-semibold">
-              {t('openCashDrawer.floatLabel')}
+              {t('openCashDrawer.floatLabel', { currency: currencyLabel() })}
             </Label>
             <Input
               id="opening-float"

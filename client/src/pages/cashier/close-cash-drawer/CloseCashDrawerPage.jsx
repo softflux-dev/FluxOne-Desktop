@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { currencyLabel } from '@/lib/formatCurrency'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -191,7 +192,7 @@ export default function CloseCashDrawerPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="counted-cash" className="font-semibold">
-                {t('closeCashDrawer.countedCashLabel')}
+                {t('closeCashDrawer.countedCashLabel', { currency: currencyLabel() })}
               </Label>
               {expected ? (
                 <button
