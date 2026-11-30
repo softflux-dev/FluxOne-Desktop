@@ -139,7 +139,8 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
     counts.productTaxes = applyProductTaxes(
       db,
       mapProductTaxLinks(snapshot.productTaxes, snapshot.products),
-      productResult.insertedIds
+      productResult.insertedIds,
+      snapshot.products
     );
     counts.counters = applyCounters(db, snapshot.counters);
     applyStoreProfile(db, snapshot.company, snapshot.branch, snapshot.policies);
@@ -492,8 +493,13 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
   return { count, insertedIds };
 }
 
-function applyProductTaxes(db, links = [], insertedProductIds = null) {
+function applyProductTaxes(db, links = [], insertedProductIds = null, products = []) {
   const deleteForProduct = db.prepare(`DELETE FROM product_taxes WHERE product_id = ?`);
+  // Cloud sends taxIds: [] for a tax-exempt product — that is authoritative, so clear stale local links.
+  for (const p of products) {
+    if (!p?.id || (insertedProductIds && !insertedProductIds.has(p.id))) continue;
+    if (Array.isArray(p.taxIds ?? p.tax_ids)) deleteForProduct.run(p.id);
+  }
   const insert = db.prepare(
     `INSERT INTO product_taxes (product_id, tax_rule_id) VALUES (?, ?)`
   );
