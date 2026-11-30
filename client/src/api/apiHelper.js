@@ -1,4 +1,5 @@
 import { API_BASE } from '@/api/api'
+import { setDisplayCurrency } from '@/lib/formatCurrency'
 import { clearToken, getToken } from '@/api/tokenStorage'
 import { PATHS } from '@/router/paths'
 import i18n from '@/i18n'
@@ -124,6 +125,8 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (json && json.success === true && 'data' in json) {
+    // login / me carry the company display currency (admin setting) — keep every amount label in sync
+    if (json.data?.currency && path.startsWith('/auth/')) setDisplayCurrency(json.data.currency)
     return json.data
   }
   return json

@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid';
+import { moneyText } from '../lib/currencyText.js';
 import {
   ACTIVITY_ACTION,
   CASH_MOVEMENT_TYPE,
@@ -333,7 +334,7 @@ export function checkout(req, res) {
         source: NOTIFICATION_SOURCE.SYSTEM,
         audience: NOTIFICATION_AUDIENCE.CASHIER,
         title: 'Sale completed',
-        body: `Invoice ${invoiceId} — Rs. ${bill.total.toFixed(2)}`,
+        body: `Invoice ${invoiceId} — ${moneyText(bill.total)}`,
       });
 
       outboxHooks.queueSaleEvent({

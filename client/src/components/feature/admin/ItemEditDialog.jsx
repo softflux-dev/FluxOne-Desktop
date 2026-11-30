@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { currencyLabel } from '@/lib/formatCurrency'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useAdminProducts } from '@/hooks/useAdminProducts'
@@ -132,7 +133,7 @@ export default function ItemEditDialog({ product, open, onClose }) {
         <div className="space-y-4 py-1">
           <div className="space-y-1.5">
             <Label htmlFor="price" className="font-semibold">
-              {t('itemsRate.sellingPriceLabel')}
+              {t('itemsRate.sellingPriceLabel', { currency: currencyLabel() })}
             </Label>
             <Input
               id="price"

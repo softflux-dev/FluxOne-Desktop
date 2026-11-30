@@ -4,6 +4,7 @@
  * for the full exchange write path.
  */
 import { v4 as uuid } from 'uuid';
+import { moneyText } from '../../lib/currencyText.js';
 import {
   ACTIVITY_ACTION,
   CASH_MOVEMENT_TYPE,
@@ -208,7 +209,7 @@ export function checkoutExchange(req, res, { drawer, tab }) {
         id: uuid(),
         invoiceId,
         actorId: req.auth.employeeId,
-        text: `Exchange: credit Rs. ${exchangedCredit.toFixed(2)} → replacement Rs. ${bill.total.toFixed(2)}; net Rs. ${netDue.toFixed(2)}`,
+        text: `Exchange: credit ${moneyText(exchangedCredit)} → replacement ${moneyText(bill.total)}; net ${moneyText(netDue)}`,
       });
 
       saleModel.markTabCheckedOut(tab.id);
@@ -242,7 +243,7 @@ export function checkoutExchange(req, res, { drawer, tab }) {
         source: NOTIFICATION_SOURCE.SYSTEM,
         audience: NOTIFICATION_AUDIENCE.CASHIER,
         title: 'Exchange completed',
-        body: `Invoice ${invoiceId} — net Rs. ${netDue.toFixed(2)}`,
+        body: `Invoice ${invoiceId} — net ${moneyText(netDue)}`,
       });
 
       outboxHooks.queueExchangeEvents({

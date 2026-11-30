@@ -1,4 +1,7 @@
 import { v4 as uuid } from 'uuid';
+import { getProfile } from '../models/store.model.js';
+
+const storeCurrency = () => getProfile()?.currency || 'PKR';
 import bcrypt from 'bcrypt';
 import config from '../config/index.js';
 import {
@@ -129,7 +132,7 @@ export function login(req, res) {
         entityType: 'auth_session',
         entityId: session.id,
       });
-      return authPayload(employee, session, token);
+      return { ...authPayload(employee, session, token), currency: storeCurrency() };
     });
     // HttpOnly cookie — primary storage; body token remains for Bearer fallback
     setAuthCookie(res, data.token, data.expiresAt);
@@ -233,6 +236,7 @@ export function me(req, res) {
       },
       cashDrawerOpen: authModel.hasOpenCashDrawer(employee.id),
       idleMinutes: config.idleMinutes,
+      currency: storeCurrency(),
     });
   } catch (err) {
     return error(res, err.message || 'Failed to load profile', 500);

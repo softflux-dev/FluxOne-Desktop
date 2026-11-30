@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { currencyLabel } from '@/lib/formatCurrency'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useCheckout } from '@/hooks/useCheckout'
@@ -123,7 +124,7 @@ export default function CashPay() {
         <div className="mt-[22px] space-y-3">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="tendered" className="text-[15px] font-semibold">
-              {t('cashPay.paymentGiven')}
+              {t('cashPay.paymentGiven', { currency: currencyLabel() })}
             </Label>
             {dueCollect > 0 ? (
               <button
