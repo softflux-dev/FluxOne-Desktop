@@ -20,6 +20,31 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { POS_DIVIDER_CLASS } from '@/components/feature/pos/posStyles'
 
+// Maximum cash amount a cashier can type in one sale.
+const MAX_PAYMENT = 1000000
+
+/**
+ * Keeps digits and one dot (max 2 decimals), removes junk and extra leading
+ * zeros, and auto-clips anything above `cap` down to `cap`.
+ */
+function sanitizeTenderInput(raw, cap = MAX_PAYMENT) {
+  let value = String(raw ?? '').replace(/[^\d.]/g, '')
+
+  const firstDot = value.indexOf('.')
+  if (firstDot !== -1) {
+    value =
+      value.slice(0, firstDot + 1) +
+      value.slice(firstDot + 1).replace(/\./g, '').slice(0, 2)
+  }
+
+  const [whole = '', decimals] = value.split('.')
+  const cleanWhole = whole.replace(/^0+(?=\d)/, '')
+  value = decimals !== undefined ? `${cleanWhole}.${decimals}` : cleanWhole
+
+  if (value !== '' && Number(value) > cap) return String(cap)
+  return value
+}
+
 /**
  * .pos-right — Pay with cash (flex: 0 0 auto under totals).
  * Tender / Exact / change use whole rupees (no paisa leftovers).
@@ -52,8 +77,13 @@ export default function CashPay() {
   const dueCollect = customerPays ? netDueInt : 0
   const refundAmount = storeRefunds ? Math.abs(netDueInt) : 0
 
+  // If a bill is itself above the max, still allow paying that bill exactly.
+  const tenderCap = Math.max(MAX_PAYMENT, dueCollect)
+
   const tenderedNum = parseMoneyInput(tendered)
-  const tenderedInt = Number.isNaN(tenderedNum) ? NaN : roundMoneyInt(tenderedNum)
+  const tenderedInt = Number.isNaN(tenderedNum)
+    ? NaN
+    : Math.min(roundMoneyInt(tenderedNum), tenderCap)
   const change = customerPays
     ? Math.max(0, (Number.isNaN(tenderedInt) ? 0 : tenderedInt) - dueCollect)
     : refundAmount
@@ -66,6 +96,10 @@ export default function CashPay() {
   const fillExact = () => {
     // Round before filling tender so Exact amount matches displayed total
     setTendered(dueCollect > 0 ? formatMoneyInput(dueCollect) : '')
+  }
+
+  const handleTenderChange = (e) => {
+    setTendered(sanitizeTenderInput(e.target.value, tenderCap))
   }
 
   const handleComplete = async () => {
@@ -115,7 +149,7 @@ export default function CashPay() {
                 : t('cashPay.netToCollect')
             : t('cashPay.totalPrice')}
         </h3>
-        <span>
+        <span className="min-w-0 truncate">
           {formatMoney(storeRefunds ? refundAmount : exchange ? dueCollect : netDueInt)}
         </span>
       </div>
@@ -139,9 +173,10 @@ export default function CashPay() {
           <Input
             id="tendered"
             type="text"
-            inputMode="numeric"
+            inputMode="decimal"
+            maxLength={12}
             value={tendered}
-            onChange={(e) => setTendered(e.target.value)}
+            onChange={handleTenderChange}
             className="h-[30px] rounded-[8px] border-[0.5px] border-[#d9d9d9] bg-white px-3 text-[12px] text-foreground placeholder:text-muted-foreground md:text-[12px] dark:border-border dark:bg-input/30"
             placeholder={
               dueCollect > 0
@@ -156,13 +191,13 @@ export default function CashPay() {
         </p>
       )}
 
-      <div className="mt-[18px] flex items-center justify-between">
-        <span className="text-black/50 dark:text-muted-foreground">
+      <div className="mt-[18px] flex items-center justify-between gap-3">
+        <span className="shrink-0 text-black/50 dark:text-muted-foreground">
           {storeRefunds
             ? t('cashPay.refundToCustomer')
             : t('cashPay.paymentToReturn')}
         </span>
-        <span>{formatMoney(change)}</span>
+        <span className="min-w-0 truncate">{formatMoney(change)}</span>
       </div>
 
       <Button
