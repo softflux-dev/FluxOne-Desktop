@@ -6,7 +6,7 @@ import {
   X,
   Package,
   Layers,
-  AlertCircle,
+  AlertCircle, ImageOff
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -33,8 +33,33 @@ import { cn } from '@/lib/utils'
 import { useAppDispatch } from '@/rtk/hooks'
 import { fetchProductChildren } from '@/rtk/features/catalog/catalogSlice'
 
-const FALLBACK_IMG =
-  'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=60'
+// Shows the image, or a "No image" icon when missing or when loading fails
+function ImageOrPlaceholder({ src, alt, className, iconClassName }) {
+  const { t } = useTranslation()
+  const [failed, setFailed] = useState(false)
+
+  if (!src || failed) {
+    return (
+      <div
+        role="img"
+        aria-label={t('pos.noImage', { defaultValue: 'No image' })}
+        title={t('pos.noImage', { defaultValue: 'No image' })}
+        className="flex size-full items-center justify-center text-muted-foreground"
+      >
+        <ImageOff className={iconClassName} strokeWidth={1.5} />
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className={className}
+    />
+  )
+}
 
 const VARIANT_PAGE_SIZE = 5
 
@@ -121,7 +146,7 @@ export default function VariantPickerDialog({
       return undefined
     }
 
-    ;(async () => {
+    ; (async () => {
       setLoading(true)
       try {
         const data = await dispatch(fetchProductChildren(parent.id)).unwrap()
@@ -259,10 +284,12 @@ export default function VariantPickerDialog({
         <DialogHeader className="relative p-5 pb-4 border-b border-border/60 shrink-0 bg-gradient-to-b from-muted/40 to-background">
           <div className="flex items-start gap-3.5 pr-6">
             <div className="relative size-12 rounded-xl overflow-hidden border border-border/80 bg-muted shrink-0 shadow-xs">
-              <img
-                src={parent?.imageUrl || children[0]?.imageUrl || FALLBACK_IMG}
+              <ImageOrPlaceholder
+                key={parent?.imageUrl || children[0]?.imageUrl || 'none'}
+                src={parent?.imageUrl || children[0]?.imageUrl}
                 alt={parent?.name || ''}
                 className="size-full object-cover"
+                iconClassName="size-6"
               />
             </div>
 
@@ -479,13 +506,15 @@ export default function VariantPickerDialog({
                         )}
                       >
                         <div className="relative size-13 shrink-0 rounded-lg overflow-hidden bg-muted border border-border/60">
-                          <img
-                            src={child.imageUrl || FALLBACK_IMG}
+                          <ImageOrPlaceholder
+                            key={child.imageUrl || child.id}
+                            src={child.imageUrl}
                             alt={child.name}
                             className={cn(
                               'size-full object-cover transition-transform duration-300',
                               !isOutOfStock && 'group-hover:scale-105',
                             )}
+                            iconClassName="size-5"
                           />
                         </div>
 

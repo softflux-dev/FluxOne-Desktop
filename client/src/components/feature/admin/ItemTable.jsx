@@ -1,4 +1,5 @@
-import { Pencil } from 'lucide-react'
+import { useState } from 'react'
+import { ImageOff, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
 import { unitBreakdown } from '@/lib/cartMath'
@@ -12,6 +13,34 @@ import {
 } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import EmptyState from '@/components/shared/EmptyState'
+
+// Shows the image, or a "No image" icon when missing or when loading fails
+function ProductThumb({ src, alt }) {
+  const { t } = useTranslation()
+  const [failed, setFailed] = useState(false)
+
+  if (!src || failed) {
+    return (
+      <span
+        role="img"
+        aria-label={t('pos.noImage', { defaultValue: 'No image' })}
+        title={t('pos.noImage', { defaultValue: 'No image' })}
+        className="flex size-full items-center justify-center text-muted-foreground"
+      >
+        <ImageOff className="size-4" strokeWidth={1.5} />
+      </span>
+    )
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className="h-full w-full object-contain"
+    />
+  )
+}
 
 export default function ItemTable({ products, onOpen }) {
   const { t } = useTranslation()
@@ -46,18 +75,7 @@ export default function ItemTable({ products, onOpen }) {
                 <TableCell>
                   <div className="flex items-center gap-2.5">
                     <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[9px] leading-tight text-muted-foreground">
-                      {p.imageUrl ? (
-                        <img
-                          src={p.imageUrl}
-                          alt={p.name}
-                          className="h-full w-full object-contain"
-                        />
-                      ) : (
-                        <img
-                          src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8Zm9vZHxlbnwwfHwwfHx8MA%3D%3D"
-                          alt={t('itemsRate.productImageAlt')}
-                        />
-                      )}
+                      <ProductThumb key={p.imageUrl || p.id} src={p.imageUrl} alt={p.name} />
                     </span>
                     <div className="flex flex-col">
                       <span className="font-medium">{p.name}</span>
