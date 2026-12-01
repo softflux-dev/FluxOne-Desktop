@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { ChevronDown, Clock, RefreshCw } from 'lucide-react'
 import { apiRequest } from '@/api/apiHelper'
 import { ENDPOINTS } from '@/api/endpoints'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useSync } from '@/hooks/useSync'
 
 const POLL_MS = 5_000
+const AUTO_EXPAND_MS = 60_000 // pop back open once when 1 minute is left
 
 function formatRemaining(ms) {
   const total = Math.max(0, Math.ceil(ms / 1000))
@@ -22,16 +23,26 @@ export default function SyncSignalGate() {
   const [now, setNow] = useState(() => Date.now())
   const [syncError, setSyncError] = useState('')
   const [dismissed, setDismissed] = useState(false)
+  const [minimized, setMinimized] = useState(false)
   const syncing = useRef(false)
+  const autoExpanded = useRef(false)
+  const hadSignal = useRef(false)
 
   const poll = useCallback(async () => {
     try {
       const data = await apiRequest(ENDPOINTS.syncSignal, { method: 'GET' })
       if (!data?.pending) {
         setSignal(null)
-        setDismissed(false)
+        // Reset UI state only ONCE, when a real signal has just ended
+        if (hadSignal.current) {
+          hadSignal.current = false
+          setDismissed(false)
+          setMinimized(false)
+          autoExpanded.current = false
+        }
         return
       }
+      hadSignal.current = true
       setSignal({ remainingMs: data.deadlineAt - data.now, fetchedAt: Date.now() })
     } catch {
       /* local server unreachable — keep the last known state */
@@ -56,6 +67,15 @@ export default function SyncSignalGate() {
 
   const remaining = signal ? signal.remainingMs - (now - signal.fetchedAt) : null
   const locked = signal != null && remaining <= 0 && !dismissed
+
+  // Re-open once when time is almost up, even if the cashier hid it
+  useEffect(() => {
+    if (remaining == null || autoExpanded.current) return
+    if (remaining <= AUTO_EXPAND_MS) {
+      autoExpanded.current = true
+      setMinimized(false)
+    }
+  }, [remaining])
 
   const startSync = useCallback(async () => {
     if (syncing.current) return
@@ -112,19 +132,46 @@ export default function SyncSignalGate() {
     )
   }
 
+  const timeText = formatRemaining(remaining ?? 0)
+
+  // Hidden state: small pill, click to show the full message again
+  if (minimized) {
+    return (
+      <button
+        type="button"
+        onClick={() => setMinimized(false)}
+        className="fixed bottom-4 left-1/2 z-[90] flex -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-xs font-medium shadow-lg hover:bg-muted"
+        aria-label="Show sync notice"
+      >
+        <Clock className="size-3.5" aria-hidden />
+        <span>Sync in</span>
+        <span className="font-mono font-semibold">{timeText}</span>
+      </button>
+    )
+  }
+
   return (
     <div
-      className="fixed bottom-4 right-4 z-[90] w-80 rounded-xl border bg-card p-4 shadow-lg"
+      className="fixed bottom-4 left-1/2 z-[90] w-80 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border bg-card p-4 shadow-lg"
       role="status"
       aria-live="polite"
     >
-      <p className="text-sm font-semibold">Update available</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-semibold">Update available</p>
+        <button
+          type="button"
+          onClick={() => setMinimized(true)}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-label="Hide sync notice"
+        >
+          Hide
+          <ChevronDown className="size-3.5" aria-hidden />
+        </button>
+      </div>
       <p className="mt-1 text-sm text-muted-foreground">
         Prices or stock changed. Complete your current sale within{' '}
-        <span className="font-mono font-semibold text-foreground">
-          {formatRemaining(remaining)}
-        </span>
-        , then the system will sync.
+        <span className="font-mono font-semibold text-foreground">{timeText}</span>, then the
+        system will sync.
       </p>
       <Button className="mt-3 w-full" size="sm" variant="outline" onClick={startSync}>
         Sync now
