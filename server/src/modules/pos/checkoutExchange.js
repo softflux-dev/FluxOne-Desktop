@@ -66,7 +66,18 @@ export function checkoutExchange(req, res, { drawer, tab }) {
     }
 
     const bill = saleModel.computeTotals(cartItems);
-    const exchangedCredit = money(tab.exchangedCredit || 0);
+    // Recompute exchanged credit from the remaining given lines — never trust a stored or client-sent value
+    const exchangedCredit = money(
+      exchangedLines.reduce((s, line) => s + Number(line.lineTotal || 0), 0),
+    );
+    if (!exchangedLines.length) {
+      return error(
+        res,
+        'Cannot complete exchange — all given items were removed',
+        400,
+        ERROR_CODE.EMPTY_CART,
+      );
+    }
     const netDue = money(bill.total - exchangedCredit);
 
     const tendered = money(req.body.tendered);

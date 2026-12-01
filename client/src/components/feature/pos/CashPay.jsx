@@ -53,7 +53,7 @@ export default function CashPay() {
   const { t } = useTranslation()
   const { activeTab, activeTabId } = useSaleTabs()
   const { cart } = useCart()
-  const { totals, payTotal, isExchange, checkout, isCheckingOut } = useCheckout()
+  const { totals, payTotal, isExchange, checkout, isCheckingOut, exchangeCredit } = useCheckout()
   const { pending: minBusy, run } = useMinPending(500)
   const [tendered, setTendered] = useState('')
   const [tenderedTabId, setTenderedTabId] = useState(activeTabId)
@@ -91,7 +91,8 @@ export default function CashPay() {
   const busy = isCheckingOut || minBusy
   const tenderOk =
     !customerPays || (!Number.isNaN(tenderedInt) && tenderedInt >= dueCollect)
-  const canComplete = lineCount > 0 && tenderOk && !busy
+  const exchangeBlocked = exchange && exchangeCredit <= 0
+  const canComplete = lineCount > 0 && tenderOk && !busy && !exchangeBlocked
 
   const fillExact = () => {
     // Round before filling tender so Exact amount matches displayed total
@@ -105,6 +106,10 @@ export default function CashPay() {
   const handleComplete = async () => {
     if (!lineCount) {
       toast.error(t('cashPay.cartEmpty'))
+      return
+    }
+    if (exchangeBlocked) {
+      toast.error(t('cashPay.exchangeNoCredit'))
       return
     }
     if (!tenderOk) {

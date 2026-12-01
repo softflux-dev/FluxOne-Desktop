@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { usePos } from '@/context/PosContext'
 import { useSaleTabs } from '@/hooks/useSaleTabs'
 import { useInvoiceActions } from '@/hooks/useInvoiceActions'
+import { useCheckout } from '@/hooks/useCheckout'
 import { formatMoney } from '@/lib/formatCurrency'
 import { Button } from '@/components/ui/button'
 
@@ -16,14 +17,18 @@ export default function ExchangeBanner() {
   const { openExchangePicker } = usePos()
   const { activeTab, cancelExchange, isDeleting, isCreating } = useSaleTabs()
   const { loadInvoice, startExchange, isStartingExchange } = useInvoiceActions()
+  const { refetchTotals } = useCheckout()
   const [busyLineId, setBusyLineId] = useState(null)
 
   const mode = activeTab?.exchangeMode
   if (!mode) return null
 
   const given = mode.given || []
-  const exchangeCredit =
-    Number(mode.exchangedCredit ?? activeTab?.exchangedCredit) || 0
+  // Derive credit from remaining given lines — never trust a stored value that can go stale
+  const exchangeCredit = given.reduce(
+    (s, line) => s + Number(line.lineTotal || line.unitPrice * line.qty || 0),
+    0,
+  )
   const busy = isDeleting || isCreating || isStartingExchange || Boolean(busyLineId)
 
   const handleCancel = async () => {
@@ -56,6 +61,7 @@ export default function ExchangeBanner() {
     try {
       const result = await startExchange(mode.invoiceId, nextIds)
       if (!result.success) toast.error(result.error)
+      else await refetchTotals?.()
     } finally {
       setBusyLineId(null)
     }

@@ -323,6 +323,7 @@
     "cartEmpty": "Cart is empty",
     "enterAtLeast": "Enter payment of at least {{amount}}",
     "exchangeCompleted": "Exchange completed — {{id}}",
+    "exchangeNoCredit": "Cannot complete exchange — all given items removed. Add at least one replacement item first.",
     "paymentCompleted": "Payment completed — {{id}}",
     "processing": "Processing…",
     "completeExchange": "Complete Exchange",

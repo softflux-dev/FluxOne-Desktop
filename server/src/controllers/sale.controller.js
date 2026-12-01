@@ -191,7 +191,11 @@ export function totals(req, res) {
     if (!tab || tab.cashDrawerId !== drawer.id) return error(res, 'Sale tab not found', 404);
     const items = saleModel.listItems(tab.id);
     const bill = saleModel.computeTotals(items);
-    const exchangedCredit = money(tab.exchangedCredit || 0);
+    // Recompute exchanged credit from remaining given lines — never trust a stored value
+    const givenLines = givenForExchangeTab(tab);
+    const exchangedCredit = money(
+      givenLines.reduce((s, line) => s + Number(line.lineTotal || 0), 0),
+    );
     const netDue =
       tab.mode === TAB_MODE.EXCHANGE ? money(bill.total - exchangedCredit) : bill.total;
     return success(res, {
