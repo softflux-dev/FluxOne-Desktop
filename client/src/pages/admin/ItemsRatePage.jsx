@@ -6,12 +6,16 @@ import { Card, CardContent } from '@/components/ui/card'
 import ItemFilters from '@/components/feature/admin/ItemFilters'
 import ItemTable from '@/components/feature/admin/ItemTable'
 import ItemEditDialog from '@/components/feature/admin/ItemEditDialog'
+import VariantDetailsDialog from '@/components/feature/admin/VariantDetailsDialog'
 import { useAdminProducts } from '@/hooks/useAdminProducts'
 import { ADMIN_ITEM_PAGE_SIZE } from '@/config/products'
 import { cn } from '@/lib/utils'
+import { useAppDispatch } from '@/rtk/hooks'
+import { fetchAdminProductChildren } from '@/rtk/features/admin/adminSlice'
 
 export default function ItemsRatePage() {
   const { t } = useTranslation()
+  const dispatch = useAppDispatch()
   const [filters, setFilters] = useState({
     query: '',
     categoryId: '',
@@ -22,6 +26,7 @@ export default function ItemsRatePage() {
     JSON.stringify(deferredFilters) !== JSON.stringify(filters)
   const [page, setPage] = useState(1)
   const [editTarget, setEditTarget] = useState(null)
+  const [variantTarget, setVariantTarget] = useState(null)
 
   const {
     products,
@@ -29,6 +34,7 @@ export default function ItemsRatePage() {
     pageCount,
     categories,
     isLoading,
+    refetch,
   } = useAdminProducts({
     ...deferredFilters,
     page,
@@ -41,6 +47,13 @@ export default function ItemsRatePage() {
   const handleFilterChange = (next) => {
     setFilters(next)
     setPage(1)
+  }
+
+  const handleRatesSaved = () => {
+    refetch()
+    if (variantTarget?.id) {
+      dispatch(fetchAdminProductChildren(variantTarget.id))
+    }
   }
 
   // Render
@@ -77,7 +90,11 @@ export default function ItemsRatePage() {
                 filtersPending && 'opacity-60',
               )}
             >
-              <ItemTable products={products} onOpen={setEditTarget} />
+              <ItemTable
+                products={products}
+                onOpen={setEditTarget}
+                onView={setVariantTarget}
+              />
             </div>
           )}
           {/* Pagination */}
@@ -90,11 +107,19 @@ export default function ItemsRatePage() {
         </CardContent>
       </Card>
 
+      <VariantDetailsDialog
+        parent={variantTarget}
+        open={Boolean(variantTarget)}
+        onClose={() => setVariantTarget(null)}
+        onEdit={setEditTarget}
+      />
+
       {/* Item edit dialog */}
       <ItemEditDialog
         product={editTarget}
         open={Boolean(editTarget)}
         onClose={() => setEditTarget(null)}
+        onSaved={handleRatesSaved}
       />
     </div>
   )

@@ -43,6 +43,33 @@ export function getProduct(req, res) {
   }
 }
 
+// GET /api/admin/products/:id/children
+export function listProductChildren(req, res) {
+  try {
+    const parent = adminModel.findProduct(req.params.id);
+    if (!parent) return error(res, 'Product not found', 404);
+    if (parent.productType !== 'variant') {
+      return error(res, 'Product is not a variant parent', 400);
+    }
+    const children = adminModel.listProductChildren(parent.id);
+    const taxes = adminModel.getTaxesForProducts(children.map((child) => child.id));
+    return success(res, {
+      parent: withTaxes(parent, adminModel.getProductTaxes),
+      children: children.map((child) => ({
+        ...child,
+        taxes: taxes.get(child.id) || [],
+      })),
+    });
+  } catch (err) {
+    return error(
+      res,
+      err.message || 'Failed to list variant children',
+      err.statusCode || 500,
+      err.code || null
+    );
+  }
+}
+
 // PATCH /api/admin/products/:id — price / discount / taxes
 export function updateProduct(req, res) {
   try {

@@ -58,6 +58,7 @@ export const ENDPOINTS = {
     logs: '/admin/logs',
     products: '/admin/products',
     product: (id) => `/admin/products/${id}`,
+    productChildren: (id) => `/admin/products/${id}/children`,
     employees: '/admin/employees',
     employee: (id) => `/admin/employees/${encodeURIComponent(id)}`,
     cashiersCurrent: '/admin/cashiers/current',

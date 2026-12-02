@@ -41,7 +41,7 @@ function clampTaxPctInput(value) {
   return value
 }
 
-export default function ItemEditDialog({ product, open, onClose }) {
+export default function ItemEditDialog({ product, open, onClose, onSaved }) {
   const { t } = useTranslation()
   const dispatch = useAppDispatch()
   const token = useAppSelector(selectAuthToken)
@@ -91,6 +91,7 @@ export default function ItemEditDialog({ product, open, onClose }) {
       toast.error(result.error)
       return
     }
+    onSaved?.()
     toast.success(t('itemsRate.ratesUpdated', { name: product.name }))
     onClose()
   }

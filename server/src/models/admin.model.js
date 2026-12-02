@@ -63,6 +63,46 @@ export function getProductTaxes(productId) {
     .all(productId);
 }
 
+export function getTaxesForProducts(productIds) {
+  if (!productIds.length) return new Map();
+  const db = connectDb();
+  const placeholders = productIds.map(() => '?').join(',');
+  const rows = db
+    .prepare(
+      `
+      SELECT pt.product_id AS productId, tr.id, tr.name, tr.rate
+      FROM product_taxes pt
+      JOIN tax_rules tr ON tr.id = pt.tax_rule_id
+      WHERE pt.product_id IN (${placeholders})
+      ORDER BY tr.name ASC
+    `
+    )
+    .all(...productIds);
+  const map = new Map();
+  for (const row of rows) {
+    if (!map.has(row.productId)) map.set(row.productId, []);
+    map.get(row.productId).push({ id: row.id, name: row.name, rate: row.rate });
+  }
+  return map;
+}
+
+export function listProductChildren(parentId) {
+  const db = connectDb();
+  return db
+    .prepare(
+      `
+      SELECT ${PRODUCT_DETAIL_FIELDS}
+      FROM products p
+      JOIN categories c ON c.id = p.category_id
+      LEFT JOIN subcategories s ON s.id = p.subcategory_id
+      LEFT JOIN offers o ON o.id = p.offer_id AND o.is_active = 1
+      WHERE p.is_active = 1 AND p.parent_id = ?
+      ORDER BY p.variant_label ASC, p.name ASC, p.sku ASC
+    `
+    )
+    .all(parentId);
+}
+
 export function listTaxRules() {
   const db = connectDb();
   return db
@@ -169,7 +209,7 @@ export function replaceProductTaxes(productId, taxRuleIds) {
 }
 
 export function listProducts({ categoryId, subcategoryId, q, page, pageSize }) {
-  const where = ['p.is_active = 1'];
+  const where = ['p.is_active = 1', 'p.parent_id IS NULL'];
   const params = {};
   if (categoryId) {
     where.push('p.category_id = @categoryId');
@@ -181,7 +221,21 @@ export function listProducts({ categoryId, subcategoryId, q, page, pageSize }) {
   }
   if (q) {
     where.push(
-      "(p.id LIKE @q OR p.sku LIKE @q OR p.name LIKE @q OR IFNULL(p.barcode, '') LIKE @q)"
+      `(
+        p.id LIKE @q OR p.sku LIKE @q OR p.name LIKE @q
+        OR IFNULL(p.barcode, '') LIKE @q
+        OR EXISTS (
+          SELECT 1
+          FROM products child
+          WHERE child.parent_id = p.id AND child.is_active = 1
+            AND (
+              child.id LIKE @q OR child.sku LIKE @q OR child.name LIKE @q
+              OR IFNULL(child.barcode, '') LIKE @q
+              OR IFNULL(child.variant_label, '') LIKE @q
+              OR IFNULL(child.variant_options, '') LIKE @q
+            )
+        )
+      )`
     );
     params.q = `%${q}%`;
   }
@@ -199,6 +253,7 @@ export function listProducts({ categoryId, subcategoryId, q, page, pageSize }) {
              p.price, p.discount, p.stock,
              p.offer_id AS offerId, o.name AS offerName, o.percent AS offerPercent,
              p.category_id AS categoryId, p.subcategory_id AS subcategoryId,
+             p.product_type AS productType, p.parent_id AS parentId,
              p.variant_label AS variantLabel,
              c.name AS categoryName, s.name AS subcategoryName
       FROM products p
@@ -220,5 +275,11 @@ export function listProducts({ categoryId, subcategoryId, q, page, pageSize }) {
           ? Number(row.offerPercent)
           : null,
     }));
-  return { items, total, page, pageSize };
+  const taxes = getTaxesForProducts(items.map((item) => item.id));
+  return {
+    items: items.map((item) => ({ ...item, taxes: taxes.get(item.id) || [] })),
+    total,
+    page,
+    pageSize,
+  };
 }

@@ -21,6 +21,9 @@ const initialState = {
   productsTotal: 0,
   productsPage: 1,
   productsPageSize: 50,
+  productChildren: {},
+  loadingProductChildren: {},
+  productChildrenError: {},
   categoryMetaItems: [],
   productById: {},
   employees: [],
@@ -94,6 +97,23 @@ export const fetchAdminProduct = createAsyncThunk(
       }
     } catch (error) {
       return rejectWithValue(toThunkError(error))
+    }
+  },
+)
+
+export const fetchAdminProductChildren = createAsyncThunk(
+  'admin/fetchProductChildren',
+  async (id, { rejectWithValue }) => {
+    try {
+      const data = await apiRequest(ENDPOINTS.admin.productChildren(id), {
+        method: 'GET',
+      })
+      return {
+        id,
+        children: mapAdminProducts(data?.children || []),
+      }
+    } catch (error) {
+      return rejectWithValue({ id, ...toThunkError(error) })
     }
   },
 )
@@ -271,6 +291,23 @@ const adminSlice = createSlice({
         state.error =
           action.payload?.message || i18n.t('errors.loadProduct')
       })
+      .addCase(fetchAdminProductChildren.pending, (state, action) => {
+        const id = action.meta.arg
+        state.loadingProductChildren[id] = true
+        delete state.productChildrenError[id]
+      })
+      .addCase(fetchAdminProductChildren.fulfilled, (state, action) => {
+        const { id, children } = action.payload
+        state.loadingProductChildren[id] = false
+        state.productChildren[id] = children
+        delete state.productChildrenError[id]
+      })
+      .addCase(fetchAdminProductChildren.rejected, (state, action) => {
+        const id = action.payload?.id || action.meta.arg
+        state.loadingProductChildren[id] = false
+        state.productChildrenError[id] =
+          action.payload?.message || i18n.t('errors.loadProducts')
+      })
       .addCase(updateAdminProduct.pending, (state) => {
         state.updatingProduct = true
       })
@@ -369,6 +406,12 @@ export const selectAdminProducts = (state) => state.admin.products
 export const selectAdminCategoryMeta = (state) => state.admin.categoryMetaItems
 export const selectAdminProductById = (id) => (state) =>
   state.admin.productById[id] || null
+export const selectAdminProductChildren = (id) => (state) =>
+  state.admin.productChildren[id] || []
+export const selectAdminLoadingProductChildren = (id) => (state) =>
+  Boolean(state.admin.loadingProductChildren[id])
+export const selectAdminProductChildrenError = (id) => (state) =>
+  state.admin.productChildrenError[id] || null
 export const selectAdminEmployees = (state) => state.admin.employees
 export const selectAdminCurrentCashier = (state) => state.admin.currentCashier
 export const selectAdminStoreForm = (state) => state.admin.storeForm

@@ -24,6 +24,7 @@ router.get(
   validateQuery(listAdminProductsQuerySchema),
   adminController.listProducts
 );
+router.get('/products/:id/children', ...adminOnly, adminController.listProductChildren);
 router.get('/products/:id', ...adminOnly, adminController.getProduct);
 router.patch(
   '/products/:id',
