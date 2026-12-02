@@ -191,13 +191,79 @@ export function mapInvoiceDetail(data) {
   }
 }
 
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100
+
+/** Sum actual, discount, subtotal, tax, and total from mapped invoice line items. */
+export function sumReturnLineTotals(lines = []) {
+  const actual = round2(
+    lines.reduce((s, i) => s + Number(i.unitPrice || 0) * Number(i.qty || 0), 0),
+  )
+  const discount = round2(
+    lines.reduce((s, i) => s + Number(i.discount || 0) * Number(i.qty || 0), 0),
+  )
+  const subtotal = round2(
+    lines.reduce(
+      (s, i) =>
+        s + (Number(i.unitPrice || 0) - Number(i.discount || 0)) * Number(i.qty || 0),
+      0,
+    ),
+  )
+  const tax = round2(lines.reduce((s, i) => s + Number(i.tax || 0), 0))
+  const total = round2(
+    lines.reduce(
+      (s, i) =>
+        s +
+        (i.lineTotal != null && Number.isFinite(Number(i.lineTotal))
+          ? Number(i.lineTotal)
+          : Number(i.unitPrice || 0) * Number(i.qty || 0)),
+      0,
+    ),
+  )
+  return { actual, discount, subtotal, tax, total }
+}
+
 // Print / reprint payload → ReceiptSlip shape
 export function mapInvoicePrint(data, { cashierName, cashierId } = {}) {
   const print = data?.print || {}
   const invoice = data?.invoice || {}
   const items = (data?.items || print.items || []).map(mapInvoiceItem).filter(Boolean)
+  const rawReturned = data?.returnedItems || print.returnedItems
+  const returnedItems = Array.isArray(rawReturned)
+    ? rawReturned.map(mapInvoiceItem).filter(Boolean)
+    : items.filter((i) => i.returned)
   const taxes = data?.taxes || []
   const store = normalizeStoreForSlip(data?.store || print.store)
+
+  const type = print.type || invoice.type || 'Sale'
+  const isReturn = type === 'Return'
+  const rawSubtotal = Number(print.subtotal ?? invoice.subtotal) || 0
+  const rawDiscount = Number(print.discount ?? invoice.discount) || 0
+  const rawTax = Number(print.tax ?? invoice.tax) || 0
+  const rawTotal = Number(print.total ?? invoice.total) || 0
+
+  const returnLines = returnedItems.length ? returnedItems : items
+  const fallbackReturnTotals =
+    isReturn && rawTotal === 0 && rawSubtotal === 0 && returnLines.length > 0
+      ? sumReturnLineTotals(returnLines)
+      : null
+
+  const subtotal = fallbackReturnTotals ? fallbackReturnTotals.subtotal : rawSubtotal
+  const discount = fallbackReturnTotals ? fallbackReturnTotals.discount : rawDiscount
+  const tax = fallbackReturnTotals ? fallbackReturnTotals.tax : rawTax
+  const total = fallbackReturnTotals ? fallbackReturnTotals.total : rawTotal
+  const actual = fallbackReturnTotals
+    ? fallbackReturnTotals.actual
+    : round2(subtotal + discount)
+
+  const taxesSum = round2(
+    taxes.reduce((s, t) => s + (Number(t?.amount) || 0), 0),
+  )
+  const tax1 = taxesSum > 0 ? Number(taxes[0]?.amount) || 0 : tax
+  const tax2 = taxesSum > 0 ? Number(taxes[1]?.amount) || 0 : 0
+
+  const refundAmount = Number(
+    print.refundAmount ?? data?.refundAmount ?? (isReturn ? total : 0),
+  ) || 0
 
   return {
     id: print.invoiceId || invoice.id,
@@ -206,31 +272,30 @@ export function mapInvoicePrint(data, { cashierName, cashierId } = {}) {
     cashierId: cashierId || invoice.employeeId || '',
     customer: 'Walk-in Customer',
     items,
-    actual:
-      Number(print.subtotal ?? invoice.subtotal ?? 0) +
-      Number(print.discount ?? invoice.discount ?? 0),
-    discount: Number(print.discount ?? invoice.discount) || 0,
-    subtotal: Number(print.subtotal ?? invoice.subtotal) || 0,
-    tax1: Number(taxes[0]?.amount) || 0,
-    tax2: Number(taxes[1]?.amount) || 0,
-    tax: Number(print.tax ?? invoice.tax) || 0,
-    total: Number(print.total ?? invoice.total) || 0,
+    returnedItems,
+    actual,
+    discount,
+    subtotal,
+    tax1,
+    tax2,
+    tax,
+    total,
     payments: [
       {
         method: 'Cash',
-        amount: Number(print.total ?? invoice.total) || 0,
+        amount: isReturn ? refundAmount : total,
       },
     ],
-    tendered: Number(print.tendered ?? invoice.tendered) || 0,
-    change: Number(print.changeDue ?? invoice.changeDue) || 0,
-    type: print.type || invoice.type || 'Sale',
+    tendered: isReturn ? 0 : Number(print.tendered ?? invoice.tendered) || 0,
+    change: isReturn ? 0 : Number(print.changeDue ?? invoice.changeDue) || 0,
+    type,
     paymentStatus: displayPaymentStatus(
       print.paymentStatus || invoice.paymentStatus,
     ),
     status: displayPaymentStatus(print.paymentStatus || invoice.paymentStatus),
     history: [],
     exchangeHistory: [],
-    cashRefunded: 0,
+    cashRefunded: refundAmount,
     store,
   }
 }

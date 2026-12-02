@@ -10,8 +10,8 @@ process.env.SQLITE_PATH = dbFile
 
 const { migrate } = await import('../src/database/migrate.js')
 const { connectDb, closeDb } = await import('../src/config/database.js')
-const { listInvoices, findById } = await import('../src/models/invoice.model.js')
-const { publicInvoiceRow } = await import('../src/shared/utils/invoice.util.js')
+const { listInvoices, findById, getBundle } = await import('../src/models/invoice.model.js')
+const { publicInvoiceRow, printPayload } = await import('../src/shared/utils/invoice.util.js')
 const { getInvoiceActions } = await import('../../client/src/lib/invoiceActions.js')
 
 migrate()
@@ -36,6 +36,13 @@ insertInvoice({ id: 'INV-EXCH', type: 'Exchange', paymentStatus: 'Adjust', itemC
 insertExchange('EX-1', 'INV-EXCH')
 
 insertInvoice({ id: 'INV-RET', type: 'Return', paymentStatus: 'Return', itemCount: 0 })
+db.prepare(
+  `UPDATE invoices SET tendered = 500, change_due = 200, subtotal = 0, discount = 0, tax = 0, total = 0 WHERE id = 'INV-RET'`,
+).run()
+db.prepare(
+  `INSERT INTO invoice_items (id, invoice_id, product_id, sku, name, qty, unit_price, discount, tax, line_total, is_returned)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+).run('ITEM-RET-1', 'INV-RET', 'PROD-1', 'SKU-1', 'Bread', 2, 160, 10, 12, 312)
 
 insertInvoice({ id: 'INV-RET-EXCH', type: 'Return', paymentStatus: 'Return', itemCount: 0 })
 insertExchange('EX-2', 'INV-RET-EXCH')
@@ -140,6 +147,24 @@ test('getInvoiceActions handles detail items array for all four states', () => {
     }),
     { view: true, print: true, exchange: false, prevExchange: true, return: false },
   )
+})
+
+test('printPayload includes returnedItems and refund totals for Return invoices', () => {
+  const bundle = getBundle('INV-RET')
+  const payload = printPayload(bundle)
+  assert.equal(payload.items.length, 1)
+  assert.equal(payload.returnedItems.length, 1)
+  assert.equal(payload.returnedItems[0].name, 'Bread')
+  assert.equal(payload.returnedItems[0].qty, 2)
+  assert.equal(payload.returnedItems[0].lineTotal, 312)
+  assert.equal(payload.returnedItems[0].isReturned, true)
+  assert.equal(payload.subtotal, 300)
+  assert.equal(payload.discount, 20)
+  assert.equal(payload.tax, 12)
+  assert.equal(payload.total, 312)
+  assert.equal(payload.refundAmount, 312)
+  assert.equal(payload.tendered, 0)
+  assert.equal(payload.changeDue, 0)
 })
 
 test.after(() => {

@@ -8,6 +8,7 @@ import {
   isPolicyTitleList,
   normalizeStoreForSlip,
   policiesForSlip,
+  sumReturnLineTotals,
   truncateWords,
 } from '@/lib/mapInvoice'
 import {
@@ -132,13 +133,46 @@ export default function ReceiptSlip({ invoice, store }) {
     ? t('receipt.telLine', { phone: slipStore.phone })
     : ''
 
+  const isReturn = invoice.type === 'Return'
   const activeItems = (invoice.items || []).filter((i) => !i.returned)
+  const returnedItems = (invoice.returnedItems || []).length
+    ? invoice.returnedItems
+    : (invoice.items || []).filter((i) => i.returned)
+  const displayItems = isReturn
+    ? returnedItems.length
+      ? returnedItems
+      : invoice.items || []
+    : activeItems
+
+  const needsReturnTotalsFallback =
+    isReturn &&
+    displayItems.length > 0 &&
+    Number(invoice.total || 0) === 0 &&
+    Number(invoice.subtotal || 0) === 0
+  const derivedTotals = needsReturnTotalsFallback
+    ? sumReturnLineTotals(displayItems)
+    : null
+
+  const displayActual = derivedTotals
+    ? derivedTotals.actual
+    : (invoice.actual ?? invoice.subtotal)
+  const displayDiscount = derivedTotals
+    ? derivedTotals.discount
+    : (invoice.discount || 0)
+  const displaySubtotal = derivedTotals ? derivedTotals.subtotal : invoice.subtotal
+  const displayTax1 = derivedTotals ? derivedTotals.tax : (invoice.tax1 || 0)
+  const displayTax2 = derivedTotals ? 0 : (invoice.tax2 || 0)
+  const displayTotal = derivedTotals ? derivedTotals.total : invoice.total
+  const displayPayments = derivedTotals
+    ? [{ method: 'Cash', amount: invoice.cashRefunded || derivedTotals.total }]
+    : invoice.payments || []
+
   const slipRounding =
     Math.round(
-      (Number(invoice.total || 0) -
-        Number(invoice.subtotal || 0) -
-        Number(invoice.tax1 || 0) -
-        Number(invoice.tax2 || 0)) *
+      (Number(displayTotal || 0) -
+        Number(displaySubtotal || 0) -
+        Number(displayTax1 || 0) -
+        Number(displayTax2 || 0)) *
         100,
     ) / 100
 
@@ -216,8 +250,8 @@ export default function ReceiptSlip({ invoice, store }) {
           </tr>
         </thead>
         <tbody>
-          {activeItems.map((item) => (
-            <tr key={item.lineId || item.sku || item.name}>
+          {displayItems.map((item, idx) => (
+            <tr key={item.lineId || item.id || `${item.sku || item.name}-${idx}`}>
               <td className="py-1 pe-1 text-start break-words">
                 {item.variantLabel ? (
                   <>
@@ -247,23 +281,23 @@ export default function ReceiptSlip({ invoice, store }) {
         <tbody>
           <SlipRow
             label={t('receipt.labelActual')}
-            value={formatMoneyExact(invoice.actual ?? invoice.subtotal)}
+            value={formatMoneyExact(displayActual)}
           />
           <SlipRow
             label={t('receipt.labelDiscount')}
-            value={formatMoneyExact(invoice.discount || 0)}
+            value={formatMoneyExact(displayDiscount)}
           />
           <SlipRow
             label={t('receipt.labelSubTotal')}
-            value={formatMoneyExact(invoice.subtotal)}
+            value={formatMoneyExact(displaySubtotal)}
           />
           <SlipRow
             label={t('receipt.labelTax1')}
-            value={formatMoneyExact(invoice.tax1 || 0)}
+            value={formatMoneyExact(displayTax1)}
           />
           <SlipRow
             label={t('receipt.labelTax2')}
-            value={formatMoneyExact(invoice.tax2 || 0)}
+            value={formatMoneyExact(displayTax2)}
           />
           {/* Final is rounded to whole currency per unit; show the difference so the slip adds up */}
           {Math.abs(slipRounding) >= 0.005 && Math.abs(slipRounding) < 1 ? (
@@ -283,7 +317,7 @@ export default function ReceiptSlip({ invoice, store }) {
           <tr>
             <td className="px-2 py-1.5 text-start">{t('receipt.labelTotal')}</td>
             <td className="px-2 py-1.5 text-end tabular-nums">
-              {formatMoney(invoice.total)}
+              {formatMoney(displayTotal)}
             </td>
           </tr>
         </tbody>
@@ -297,14 +331,14 @@ export default function ReceiptSlip({ invoice, store }) {
           style={{ tableLayout: 'fixed' }}
         >
           <tbody>
-            {(invoice.payments || []).map((p, idx) => (
+            {displayPayments.map((p, idx) => (
               <SlipRow
                 key={`${p.method}-${idx}`}
                 label={translateMethod(p.method, t)}
                 value={formatMoney(p.amount)}
               />
             ))}
-            {invoice.change ? (
+            {!isReturn && invoice.change ? (
               <SlipRow
                 label={t('receipt.changeLabel')}
                 value={formatMoney(invoice.change)}
