@@ -103,6 +103,11 @@ export function mapInvoiceListRow(row) {
     total: Number(row.total) || 0,
     type: row.type || 'Sale',
     paymentStatus: displayPaymentStatus(row.paymentStatus),
+    exchangeCount: Number(row.exchangeCount) || 0,
+    hasExchange: Boolean(
+      row.hasExchange ??
+        (Number(row.exchangeCount) > 0 || row.type === 'Exchange'),
+    ),
   }
 }
 
@@ -177,6 +182,11 @@ export function mapInvoiceDetail(data) {
     history,
     store: normalizeStoreForSlip(data.store),
     cashRefunded: 0,
+    exchangeCount: Number(invoice.exchangeCount) || 0,
+    hasExchange: Boolean(
+      invoice.hasExchange ??
+        (Number(invoice.exchangeCount) > 0 || invoice.type === 'Exchange'),
+    ),
     exchangeHistory: [],
   }
 }

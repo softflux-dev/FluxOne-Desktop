@@ -17,6 +17,7 @@ export function publicItem(row) {
 
 /** Safe invoice row for list / table UI. */
 export function publicInvoiceRow(row) {
+  const exchangeCount = Number(row.exchangeCount) || 0;
   return {
     id: row.id,
     createdAt: row.createdAt,
@@ -29,6 +30,8 @@ export function publicInvoiceRow(row) {
     total: row.total,
     type: row.type,
     paymentStatus: row.paymentStatus,
+    exchangeCount,
+    hasExchange: Boolean(row.hasExchange ?? (exchangeCount > 0 || row.type === 'Exchange')),
   };
 }
 

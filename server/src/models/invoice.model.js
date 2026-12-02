@@ -36,7 +36,12 @@ export function findById(id) {
       .prepare(
         `
       SELECT ${INVOICE_FIELDS},
-             e.name AS employeeName
+             e.name AS employeeName,
+             (
+               SELECT COUNT(*)
+               FROM exchange_events ee
+               WHERE ee.invoice_id = i.id
+             ) AS exchangeCount
       FROM invoices i
       LEFT JOIN employees e ON e.id = i.employee_id
       WHERE i.id = ?
@@ -236,6 +241,11 @@ export function listInvoices({ date, timeFrom, timeTo, q } = {}) {
       SELECT i.id, i.created_at AS createdAt, i.item_count AS itemCount,
              i.subtotal, i.discount, i.tax, i.total, i.type,
              i.payment_status AS paymentStatus,
+             (
+               SELECT COUNT(*)
+               FROM exchange_events ee
+               WHERE ee.invoice_id = i.id
+             ) AS exchangeCount,
              (
                SELECT GROUP_CONCAT(
                  CASE 
