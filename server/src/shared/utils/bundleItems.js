@@ -82,6 +82,17 @@ function getComponentIdentifier(item, nested) {
   );
 }
 
+function getComponentImageUrl(item, nested) {
+  return firstValue(
+    item.imageUrl,
+    item.image_url,
+    item.productImageUrl,
+    item.product_image_url,
+    nested.imageUrl,
+    nested.image_url
+  );
+}
+
 export function resolveBundleItems(value) {
   let items = value;
   if (typeof value === 'string') {
@@ -96,13 +107,13 @@ export function resolveBundleItems(value) {
 
   const db = connectDb();
   const findById = db.prepare(
-    'SELECT id, sku, name, price FROM products WHERE id = ? LIMIT 1'
+    'SELECT id, sku, name, price, image_url AS imageUrl FROM products WHERE id = ? LIMIT 1'
   );
   const findBySku = db.prepare(
-    'SELECT id, sku, name, price FROM products WHERE sku = ? LIMIT 1'
+    'SELECT id, sku, name, price, image_url AS imageUrl FROM products WHERE sku = ? LIMIT 1'
   );
   const findByBarcode = db.prepare(
-    'SELECT id, sku, name, price FROM products WHERE barcode = ? LIMIT 1'
+    'SELECT id, sku, name, price, image_url AS imageUrl FROM products WHERE barcode = ? LIMIT 1'
   );
 
   return items.map((entry) => {
@@ -117,7 +128,8 @@ export function resolveBundleItems(value) {
     const name = getComponentName(item, nested);
     const sku = getComponentSku(item, nested);
     const price = getComponentPrice(item, nested);
-    if (name && sku && price !== undefined) return entry;
+    const imageUrl = getComponentImageUrl(item, nested);
+    if (name && sku && price !== undefined && imageUrl !== undefined) return entry;
 
     const identifier = getComponentIdentifier(item, nested);
     const barcode = firstValue(
@@ -139,6 +151,7 @@ export function resolveBundleItems(value) {
       name: name ?? product.name,
       sku: sku ?? product.sku,
       ...(price === undefined ? { unitPrice: Number(product.price) || 0 } : {}),
+      ...(imageUrl === undefined ? { imageUrl: product.imageUrl || null } : {}),
     };
   });
 }

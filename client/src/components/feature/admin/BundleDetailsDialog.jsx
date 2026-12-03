@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { formatMoneyExact } from '@/lib/formatCurrency'
 import { getBundleItemDetails } from '@/lib/bundleItems'
+import BundleProductThumbnail from '@/components/shared/BundleProductThumbnail'
 import {
   Dialog,
   DialogContent,
@@ -67,11 +68,23 @@ export default function BundleDetailsDialog({ bundle, open, onClose }) {
                     const details = getBundleItemDetails(item)
                     return (
                       <TableRow key={`${item?.id ?? item?.productId ?? 'component'}-${index}`}>
-                        <TableCell className="pl-4 font-medium">
-                          {details.name ||
-                            t('itemsRate.bundleUnknownProduct', {
-                              defaultValue: 'Unknown Product',
-                            })}
+                        <TableCell className="pl-4">
+                          <div className="flex items-center gap-2">
+                            <BundleProductThumbnail
+                              key={`${details.imageUrl || ''}-${index}`}
+                              src={details.imageUrl}
+                              alt={details.name ||
+                                t('itemsRate.bundleUnknownProduct', {
+                                  defaultValue: 'Unknown Product',
+                                })}
+                            />
+                            <span className="font-medium">
+                              {details.name ||
+                                t('itemsRate.bundleUnknownProduct', {
+                                  defaultValue: 'Unknown Product',
+                                })}
+                            </span>
+                          </div>
                         </TableCell>
                         <TableCell className="font-mono text-xs">
                           {details.sku || t('shared.emDash', { defaultValue: '—' })}

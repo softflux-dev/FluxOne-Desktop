@@ -27,11 +27,11 @@ before(() => {
 
   const insertProduct = db.prepare(`
     INSERT INTO products (
-      id, sku, name, category_id, price, discount, stock,
+      id, sku, name, category_id, price, discount, stock, image_url,
       product_type, parent_id, variant_label, variant_options, bundle_items,
       is_active
     ) VALUES (
-      @id, @sku, @name, 'test-category', @price, @discount, @stock,
+      @id, @sku, @name, 'test-category', @price, @discount, @stock, @imageUrl,
       @productType, @parentId, @variantLabel, @variantOptions, @bundleItems,
       @isActive
     )
@@ -43,6 +43,7 @@ before(() => {
     price: 10,
     discount: 0,
     stock: 5,
+    imageUrl: null,
     productType: 'single',
     parentId: null,
     variantLabel: null,
@@ -57,6 +58,7 @@ before(() => {
     price: 20,
     discount: 0,
     stock: 5,
+    imageUrl: null,
     productType: 'bundle',
     parentId: null,
     variantLabel: null,
@@ -71,6 +73,7 @@ before(() => {
     price: 0,
     discount: 0,
     stock: 0,
+    imageUrl: null,
     productType: 'variant',
     parentId: null,
     variantLabel: null,
@@ -85,6 +88,7 @@ before(() => {
     price: 12,
     discount: 5,
     stock: 10,
+    imageUrl: 'https://example.test/child.png',
     productType: 'single',
     parentId: 'variant-parent',
     variantLabel: 'Slanty',
@@ -127,6 +131,7 @@ test('admin rate list contains parent products and includes their taxes', () => 
       name: 'Slanty',
       sku: 'CHILD-SLANTY',
       unitPrice: 12,
+      imageUrl: 'https://example.test/child.png',
     },
   ])
 })
@@ -140,6 +145,7 @@ test('cashier bundle components resolve by itemId even when absent from the top-
       name: 'Slanty',
       sku: 'CHILD-SLANTY',
       unitPrice: 12,
+      imageUrl: 'https://example.test/child.png',
     },
   ])
 })

@@ -56,11 +56,20 @@ export function getBundleItemDetails(item) {
     ),
     0,
   )
+  const imageUrl = firstValue(
+    item?.imageUrl,
+    item?.image_url,
+    item?.productImageUrl,
+    item?.product_image_url,
+    product.imageUrl,
+    product.image_url,
+  )
 
   return {
     name: name ? String(name) : null,
     sku: sku ? String(sku) : null,
     quantity,
     unitPrice,
+    imageUrl: imageUrl ? String(imageUrl) : null,
   }
 }
