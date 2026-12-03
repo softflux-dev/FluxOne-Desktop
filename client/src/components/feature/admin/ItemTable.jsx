@@ -155,7 +155,7 @@ function ProductThumb({ src, alt }) {
   )
 }
 
-export default function ItemTable({ products, onOpen, onView }) {
+export default function ItemTable({ products, onOpen, onView, onViewBundle }) {
   const { t } = useTranslation()
   const dash = t('shared.emDash', { defaultValue: '—' })
 
@@ -185,6 +185,7 @@ export default function ItemTable({ products, onOpen, onView }) {
             const productType = isVariantParent
               ? 'variant'
               : p.productType || 'single'
+            const isBundle = productType === 'bundle'
             const pricing = isVariantParent ? null : resolvePricing(p, productType)
             const variantCount = isVariantParent ? getVariantCount(p) : 0
             const typeStyles = {
@@ -293,17 +294,38 @@ export default function ItemTable({ products, onOpen, onView }) {
                         </Button>
                       )
                     ) : (
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="outline"
-                        className="cursor-pointer border-primary text-primary hover:bg-[var(--brand-soft)]"
-                        title={t('itemsRate.editTitle', { name: p.name })}
-                        aria-label={t('itemsRate.editAria', { name: p.name })}
-                        onClick={() => onOpen(p)}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
+                      <>
+                        {isBundle && onViewBundle && (
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="outline"
+                            className="cursor-pointer"
+                            title={t('itemsRate.viewBundleTitle', {
+                              name: p.name,
+                              defaultValue: `View bundle components for ${p.name}`,
+                            })}
+                            aria-label={t('itemsRate.viewBundleTitle', {
+                              name: p.name,
+                              defaultValue: `View bundle components for ${p.name}`,
+                            })}
+                            onClick={() => onViewBundle(p)}
+                          >
+                            <Eye className="size-4" />
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="outline"
+                          className="cursor-pointer border-primary text-primary hover:bg-[var(--brand-soft)]"
+                          title={t('itemsRate.editTitle', { name: p.name })}
+                          aria-label={t('itemsRate.editAria', { name: p.name })}
+                          onClick={() => onOpen(p)}
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </TableCell>

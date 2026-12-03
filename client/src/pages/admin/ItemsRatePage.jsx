@@ -7,6 +7,7 @@ import ItemFilters from '@/components/feature/admin/ItemFilters'
 import ItemTable from '@/components/feature/admin/ItemTable'
 import ItemEditDialog from '@/components/feature/admin/ItemEditDialog'
 import VariantDetailsDialog from '@/components/feature/admin/VariantDetailsDialog'
+import BundleDetailsDialog from '@/components/feature/admin/BundleDetailsDialog'
 import { useAdminProducts } from '@/hooks/useAdminProducts'
 import { ADMIN_ITEM_PAGE_SIZE } from '@/config/products'
 import { cn } from '@/lib/utils'
@@ -27,6 +28,7 @@ export default function ItemsRatePage() {
   const [page, setPage] = useState(1)
   const [editTarget, setEditTarget] = useState(null)
   const [variantTarget, setVariantTarget] = useState(null)
+  const [bundleTarget, setBundleTarget] = useState(null)
 
   const {
     products,
@@ -94,6 +96,7 @@ export default function ItemsRatePage() {
                 products={products}
                 onOpen={setEditTarget}
                 onView={setVariantTarget}
+                onViewBundle={setBundleTarget}
               />
             </div>
           )}
@@ -112,6 +115,11 @@ export default function ItemsRatePage() {
         open={Boolean(variantTarget)}
         onClose={() => setVariantTarget(null)}
         onEdit={setEditTarget}
+      />
+      <BundleDetailsDialog
+        bundle={bundleTarget}
+        open={Boolean(bundleTarget)}
+        onClose={() => setBundleTarget(null)}
       />
 
       {/* Item edit dialog */}

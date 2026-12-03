@@ -4,6 +4,7 @@ import { usePos } from '@/context/PosContext'
 import { useCart } from '@/hooks/useCart'
 import { useProducts } from '@/hooks/useProducts'
 import VariantPickerDialog from '@/components/feature/pos/VariantPickerDialog'
+import BundleDetailDialog from '@/components/feature/pos/BundleDetailDialog'
 import ProductCard from '@/components/feature/pos/ProductCard'
 import { childDisplayName, isVariantParent } from '@/lib/variantResolve'
 import { toast } from 'sonner'
@@ -28,6 +29,7 @@ export default function ProductGrid() {
     deferredSub !== subCategory
   const { addItem } = useCart()
   const [pickerParent, setPickerParent] = useState(null)
+  const [bundleTarget, setBundleTarget] = useState(null)
 
   const {
     products,
@@ -101,7 +103,12 @@ export default function ProductGrid() {
           </p>
         ) : (
           products.map((p) => (
-            <ProductCard key={p.id} product={p} onSelect={handleCardClick} />
+            <ProductCard
+              key={p.id}
+              product={p}
+              onSelect={handleCardClick}
+              onViewBundle={setBundleTarget}
+            />
           ))
         )}
       </div>
@@ -113,6 +120,13 @@ export default function ProductGrid() {
         }}
         parent={pickerParent}
         onConfirm={handleAddSellable}
+      />
+      <BundleDetailDialog
+        open={Boolean(bundleTarget)}
+        onOpenChange={(open) => {
+          if (!open) setBundleTarget(null)
+        }}
+        bundle={bundleTarget}
       />
     </div>
   )

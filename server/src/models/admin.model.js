@@ -2,6 +2,7 @@
  * Admin item rates + activity helpers
  */
 import { connectDb } from '../config/database.js';
+import { resolveBundleItems } from '../shared/utils/bundleItems.js';
 
 const PRODUCT_DETAIL_FIELDS = `
   p.id, p.sku, p.barcode, p.name, p.image_url AS imageUrl,
@@ -255,6 +256,7 @@ export function listProducts({ categoryId, subcategoryId, q, page, pageSize }) {
              p.category_id AS categoryId, p.subcategory_id AS subcategoryId,
              p.product_type AS productType, p.parent_id AS parentId,
              p.variant_label AS variantLabel,
+             p.bundle_items AS bundleItems,
              c.name AS categoryName, s.name AS subcategoryName
       FROM products p
       JOIN categories c ON c.id = p.category_id
@@ -268,6 +270,7 @@ export function listProducts({ categoryId, subcategoryId, q, page, pageSize }) {
     .all(params)
     .map((row) => ({
       ...row,
+      bundleItems: resolveBundleItems(row.bundleItems),
       offerId: row.offerId || null,
       offerName: row.offerName || null,
       offerPercent:

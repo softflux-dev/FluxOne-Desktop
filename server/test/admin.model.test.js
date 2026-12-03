@@ -10,6 +10,8 @@ process.env.SQLITE_PATH = path.join(tempDir, 'test.sqlite')
 const { migrate } = await import('../src/database/migrate.js')
 const { closeDb, connectDb } = await import('../src/config/database.js')
 const adminModel = await import('../src/models/admin.model.js')
+const catalogModel = await import('../src/models/catalog.model.js')
+const { resolveBundleItems } = await import('../src/shared/utils/bundleItems.js')
 const adminController = await import('../src/controllers/admin.controller.js')
 
 before(() => {
@@ -26,10 +28,12 @@ before(() => {
   const insertProduct = db.prepare(`
     INSERT INTO products (
       id, sku, name, category_id, price, discount, stock,
-      product_type, parent_id, variant_label, variant_options, is_active
+      product_type, parent_id, variant_label, variant_options, bundle_items,
+      is_active
     ) VALUES (
       @id, @sku, @name, 'test-category', @price, @discount, @stock,
-      @productType, @parentId, @variantLabel, @variantOptions, @isActive
+      @productType, @parentId, @variantLabel, @variantOptions, @bundleItems,
+      @isActive
     )
   `)
   insertProduct.run({
@@ -43,6 +47,7 @@ before(() => {
     parentId: null,
     variantLabel: null,
     variantOptions: '[]',
+    bundleItems: '[]',
     isActive: 1,
   })
   insertProduct.run({
@@ -56,6 +61,7 @@ before(() => {
     parentId: null,
     variantLabel: null,
     variantOptions: '[]',
+    bundleItems: '[{"itemId":"variant-child","qty":2}]',
     isActive: 1,
   })
   insertProduct.run({
@@ -69,6 +75,7 @@ before(() => {
     parentId: null,
     variantLabel: null,
     variantOptions: '[]',
+    bundleItems: '[]',
     isActive: 1,
   })
   insertProduct.run({
@@ -82,6 +89,7 @@ before(() => {
     parentId: 'variant-parent',
     variantLabel: 'Slanty',
     variantOptions: '[]',
+    bundleItems: '[]',
     isActive: 1,
   })
   db.prepare(
@@ -112,6 +120,43 @@ test('admin rate list contains parent products and includes their taxes', () => 
     result.items.find((item) => item.id === 'single').taxes[0].rate,
     17,
   )
+  assert.deepEqual(result.items.find((item) => item.id === 'bundle').bundleItems, [
+    {
+      itemId: 'variant-child',
+      qty: 2,
+      name: 'Slanty',
+      sku: 'CHILD-SLANTY',
+      unitPrice: 12,
+    },
+  ])
+})
+
+test('cashier bundle components resolve by itemId even when absent from the top-level catalog', () => {
+  const bundle = catalogModel.findProductById('bundle')
+  assert.deepEqual(bundle.bundleItems, [
+    {
+      itemId: 'variant-child',
+      qty: 2,
+      name: 'Slanty',
+      sku: 'CHILD-SLANTY',
+      unitPrice: 12,
+    },
+  ])
+})
+
+test('bundle component resolver supports alternate IDs and SKU fallback', () => {
+  const resolved = resolveBundleItems([
+    { productId: 'single' },
+    { componentId: 'single' },
+    { id: 'single' },
+    { productId: 'missing-id', sku: 'CHILD-SLANTY' },
+    { productId: 'missing-id' },
+  ])
+  for (const component of resolved.slice(0, 4)) {
+    assert.equal(component.name, component.sku === 'CHILD-SLANTY' ? 'Slanty' : 'Single item')
+    assert.equal(component.unitPrice, component.sku === 'CHILD-SLANTY' ? 12 : 10)
+  }
+  assert.deepEqual(resolved[4], { productId: 'missing-id' })
 })
 
 test('searching a child SKU returns its parent, with child rates and taxes available', () => {

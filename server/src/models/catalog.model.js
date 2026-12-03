@@ -1,4 +1,5 @@
 import { connectDb } from '../config/database.js';
+import { resolveBundleItems } from '../shared/utils/bundleItems.js';
 
 const PRODUCT_FIELDS = `
   p.id,
@@ -55,7 +56,7 @@ export function decorateProduct(row) {
     parentId: row.parentId || null,
     variantLabel: row.variantLabel || null,
     variantOptions: parseJsonArray(row.variantOptions),
-    bundleItems: parseJsonArray(row.bundleItems),
+    bundleItems: resolveBundleItems(row.bundleItems),
     isVariantParent: productType === 'variant',
     isPopular: Boolean(row.isPopular),
   };
