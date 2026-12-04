@@ -6,18 +6,13 @@ import {
   X,
   Package,
   Layers,
-  AlertCircle, ImageOff
+  AlertCircle,
+  ImageOff,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu'
 import {
   Dialog,
   DialogContent,
@@ -58,6 +53,32 @@ function ImageOrPlaceholder({ src, alt, className, iconClassName }) {
       onError={() => setFailed(true)}
       className={className}
     />
+  )
+}
+
+// Simple native dropdown used for the filters
+function FilterSelect({ value, onChange, placeholder, options, active }) {
+  return (
+    <div className="relative min-w-0 flex-1">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={cn(
+          'h-9 w-full cursor-pointer appearance-none truncate rounded-md border px-3 pe-8 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/20',
+          active
+            ? 'border-primary/40 bg-primary/5 font-medium text-primary'
+            : 'border-border/75 bg-muted/30 text-foreground hover:bg-muted/60',
+        )}
+      >
+        <option value="">{placeholder}</option>
+        {options.map((opt) => (
+          <option key={opt} value={opt}>
+            {opt}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute end-2.5 top-1/2 size-3.5 -translate-y-1/2 opacity-60" />
+    </div>
   )
 }
 
@@ -146,7 +167,7 @@ export default function VariantPickerDialog({
       return undefined
     }
 
-    ; (async () => {
+    ;(async () => {
       setLoading(true)
       try {
         const data = await dispatch(fetchProductChildren(parent.id)).unwrap()
@@ -370,108 +391,25 @@ export default function VariantPickerDialog({
 
                 {variantTypes.length > 0 && (
                   <div className="flex gap-2">
-                    <div className="flex min-w-0">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className={cn(
-                              'w-full justify-between px-3 text-xs h-9 rounded-xl border-border/75 transition-colors',
-                              selectedType
-                                ? 'bg-primary/5 border-primary/40 text-primary font-medium'
-                                : 'bg-muted/30 hover:bg-muted/60',
-                            )}
-                          >
-                            <span className="truncate">
-                              {selectedType || t('pos.allTypes')}
-                            </span>
-                            <ChevronDown className="size-3.5 opacity-60 shrink-0 ml-2" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                          className="w-full min-w-[160px] rounded-xl"
-                          align="start"
-                        >
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setSelectedType('')
-                              setSelectedValue('')
-                            }}
-                            className={cn(
-                              'rounded-lg',
-                              !selectedType && 'bg-accent font-medium',
-                            )}
-                          >
-                            {t('pos.allTypes')}
-                          </DropdownMenuItem>
-                          {variantTypes.map((type) => (
-                            <DropdownMenuItem
-                              key={type}
-                              onClick={() => {
-                                setSelectedType(type)
-                                setSelectedValue('')
-                              }}
-                              className={cn(
-                                'rounded-lg',
-                                selectedType === type && 'bg-accent font-medium',
-                              )}
-                            >
-                              {type}
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
+                    <FilterSelect
+                      value={selectedType}
+                      onChange={(v) => {
+                        setSelectedType(v)
+                        setSelectedValue('')
+                      }}
+                      placeholder={t('pos.allTypes')}
+                      options={variantTypes}
+                      active={Boolean(selectedType)}
+                    />
 
                     {selectedType && variantValuesForSelectedType.length > 0 && (
-                      <div className="flex-1 min-w-0">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className={cn(
-                                'w-full justify-between px-3 text-xs h-9 rounded-xl border-border/75 transition-colors',
-                                selectedValue
-                                  ? 'bg-primary/5 border-primary/40 text-primary font-medium'
-                                  : 'bg-muted/30 hover:bg-muted/60',
-                              )}
-                            >
-                              <span className="truncate">
-                                {selectedValue || t('pos.allValues')}
-                              </span>
-                              <ChevronDown className="size-3.5 opacity-60 shrink-0 ml-2" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            className="w-full min-w-[160px] rounded-xl"
-                            align="start"
-                          >
-                            <DropdownMenuItem
-                              onClick={() => setSelectedValue('')}
-                              className={cn(
-                                'rounded-lg',
-                                !selectedValue && 'bg-accent font-medium',
-                              )}
-                            >
-                              {t('pos.allValues')}
-                            </DropdownMenuItem>
-                            {variantValuesForSelectedType.map((value) => (
-                              <DropdownMenuItem
-                                key={value}
-                                onClick={() => setSelectedValue(value)}
-                                className={cn(
-                                  'rounded-lg',
-                                  selectedValue === value && 'bg-accent font-medium',
-                                )}
-                              >
-                                {value}
-                              </DropdownMenuItem>
-                            ))}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
+                      <FilterSelect
+                        value={selectedValue}
+                        onChange={setSelectedValue}
+                        placeholder={t('pos.allValues')}
+                        options={variantValuesForSelectedType}
+                        active={Boolean(selectedValue)}
+                      />
                     )}
                   </div>
                 )}
