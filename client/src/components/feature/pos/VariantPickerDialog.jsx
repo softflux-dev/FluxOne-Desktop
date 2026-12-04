@@ -67,7 +67,7 @@ function FilterSelect({ value, onChange, placeholder, options, active }) {
           'h-9 w-full cursor-pointer appearance-none truncate rounded-md border px-3 pe-8 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/20',
           active
             ? 'border-primary/40 bg-primary/5 font-medium text-primary'
-            : 'border-border/75 bg-muted/30 text-foreground hover:bg-muted/60',
+            : 'border-border/100 bg-muted/30 text-foreground hover:bg-muted/60',
         )}
       >
         <option value="">{placeholder}</option>
@@ -376,7 +376,7 @@ export default function VariantPickerDialog({
                     placeholder={t('pos.variantSearchPlaceholder')}
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full h-10 pl-10 pr-9 rounded-xl bg-muted/40 border-border/70 focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-primary/20 transition-all"
+                    className="w-full h-10 pl-10 pr-9 rounded-md bg-muted/40 border-border/100 focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-primary/20 transition-all"
                   />
                   {searchTerm && (
                     <button
