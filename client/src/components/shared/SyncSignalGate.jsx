@@ -19,6 +19,7 @@ function formatRemaining(ms) {
 export default function SyncSignalGate() {
   const { user } = useAuth()
   const { runSync, isOnline } = useSync()
+  const isAdmin = String(user?.role || '').toLowerCase() === 'admin'
   const [signal, setSignal] = useState(null) // { remainingMs, fetchedAt }
   const [now, setNow] = useState(() => Date.now())
   const [syncError, setSyncError] = useState('')
@@ -92,6 +93,7 @@ export default function SyncSignalGate() {
     await poll()
   }, [runSync, poll])
 
+  // Timer reached 0 -> sync starts automatically (admin and cashier)
   useEffect(() => {
     if (!locked || !isOnline) return undefined
     const id = window.setTimeout(startSync, 0)
@@ -140,7 +142,7 @@ export default function SyncSignalGate() {
       <button
         type="button"
         onClick={() => setMinimized(false)}
-        className="fixed bottom-4 left-1/2 z-[90] flex -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-xs font-medium shadow-lg hover:bg-muted"
+        className="fixed bottom-4 right-4 z-[90] flex cursor-pointer items-center gap-2 rounded-full border bg-card px-3 py-1.5 text-xs font-medium shadow-lg hover:bg-muted"
         aria-label="Show sync notice"
       >
         <Clock className="size-3.5" aria-hidden />
@@ -152,7 +154,7 @@ export default function SyncSignalGate() {
 
   return (
     <div
-      className="fixed bottom-4 left-1/2 z-[90] w-80 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border bg-card p-4 shadow-lg"
+      className="fixed bottom-4 right-4 z-[90] w-80 max-w-[calc(100vw-2rem)] rounded-xl border bg-card p-4 shadow-lg"
       role="status"
       aria-live="polite"
     >
@@ -168,14 +170,30 @@ export default function SyncSignalGate() {
           <ChevronDown className="size-3.5" aria-hidden />
         </button>
       </div>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Prices or stock changed. Complete your current sale within{' '}
-        <span className="font-mono font-semibold text-foreground">{timeText}</span>, then the
-        system will sync.
-      </p>
-      <Button className="mt-3 w-full" size="sm" variant="outline" onClick={startSync}>
-        Sync now
-      </Button>
+
+      {isAdmin ? (
+        <>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Prices or stock changed. Auto sync will start in{' '}
+            <span className="font-mono font-semibold text-foreground">{timeText}</span>.
+          </p>
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <RefreshCw className="size-3.5 shrink-0" aria-hidden />
+            Syncing automatically when the timer ends. No action needed.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Prices or stock changed. Complete your current sale within{' '}
+            <span className="font-mono font-semibold text-foreground">{timeText}</span>, then the
+            system will sync.
+          </p>
+          <Button className="mt-3 w-full" size="sm" variant="outline" onClick={startSync}>
+            Sync now
+          </Button>
+        </>
+      )}
     </div>
   )
 }
