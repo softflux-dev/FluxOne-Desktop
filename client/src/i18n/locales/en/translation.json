@@ -310,7 +310,7 @@
   "bill": {
     "actualPrice": "Actual price",
     "afterDiscount": "After discount",
-    "taxN": "Tax {{n}}",
+    "taxN": "Tax",
     "tax1": "Tax 1",
     "tax2": "Tax 2",
     "replacementTotal": "Replacement total",

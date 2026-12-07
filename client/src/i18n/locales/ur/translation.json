@@ -309,7 +309,7 @@
   "bill": {
     "actualPrice": "اصل قیمت",
     "afterDiscount": "رعایت کے بعد",
-    "taxN": "ٹیکس {{n}}",
+    "taxN": "ٹیکس ",
     "tax1": "ٹیکس ۱",
     "tax2": "ٹیکس ۲",
     "replacementTotal": "متبادل کل",
