@@ -2,20 +2,20 @@
   "title": "FluxOne Desktop workspace index",
   "repository": {
     "branch": "development",
-    "commit": "5e294a78a9af7ea03b9f18ac4b65b7916d4ccb90"
+    "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1759,
-    "projectFiles": 580,
+    "files": 1809,
+    "projectFiles": 599,
     "counts": {
-      "git-metadata": 1179,
-      "text": 30,
+      "git-metadata": 1210,
+      "text": 31,
+      "build-artifact": 255,
       "local-environment": 2,
-      "build-artifact": 241,
-      "code": 267,
+      "code": 268,
       "lockfile": 4,
       "asset": 3,
-      "sqlite-artifact": 13,
+      "sqlite-artifact": 16,
       "sql": 19,
       "workspace-index": 1
     },
@@ -23,8 +23,8 @@
       "Directories named node_modules at any depth"
     ],
     "detail": "Static text and source landmarks. Git internals, live environment files, SQLite data, binaries and generated artifacts are listed at file level. Packaged files with counterparts include a byte comparison. Imports and symbols are extracted from common source syntax, so dynamic references and nested symbols may need a direct source search.",
-    "directories": 450,
-    "projectDirectories": 122
+    "directories": 451,
+    "projectDirectories": 126
   },
   "architecture": [
     {
@@ -88,7 +88,10 @@
         "server/src/models/sale.model.js",
         "server/src/models/catalog.model.js",
         "server/src/lib/priceMath.js",
-        "server/src/modules/sync/outboxHooks.js"
+        "server/src/modules/sync/outboxHooks.js",
+        "client/src/components/feature/pos/CatalogSearch.jsx",
+        "client/src/components/feature/pos/ProductCard.jsx",
+        "client/src/components/feature/pos/ProductThumbnail.jsx"
       ]
     },
     {
@@ -499,12 +502,12 @@
     "server/tests/pricing-consistency.test.mjs",
     "server/tests/sale-event-subtotal.test.mjs"
   ],
-  "usage": "Start with architecture for a feature, apiRoutes for a local endpoint, directories for the folder tree, or files for source landmarks and dependencies. Paths are relative to the repository root.",
+  "usage": "Search this index first when locating files or folders. Use architecture for feature entry points, apiRoutes for local endpoints, directories for the folder tree, and files for source landmarks and dependencies. Paths are relative to the repository root. See AGENTS.md for maintenance instructions.",
   "directories": [
     {
       "path": ".",
-      "directories": 7,
-      "files": 4
+      "directories": 8,
+      "files": 5
     },
     {
       "path": ".git",
@@ -600,13 +603,13 @@
       "path": ".git/objects/04",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": ".git/objects/05",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 4
+      "files": 5
     },
     {
       "path": ".git/objects/06",
@@ -636,7 +639,7 @@
       "path": ".git/objects/0a",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 4
+      "files": 5
     },
     {
       "path": ".git/objects/0b",
@@ -696,7 +699,7 @@
       "path": ".git/objects/14",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": ".git/objects/15",
@@ -786,7 +789,7 @@
       "path": ".git/objects/24",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": ".git/objects/25",
@@ -810,7 +813,7 @@
       "path": ".git/objects/28",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 10
+      "files": 11
     },
     {
       "path": ".git/objects/29",
@@ -834,7 +837,7 @@
       "path": ".git/objects/2c",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 6
+      "files": 7
     },
     {
       "path": ".git/objects/2d",
@@ -876,7 +879,7 @@
       "path": ".git/objects/33",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": ".git/objects/34",
@@ -930,7 +933,7 @@
       "path": ".git/objects/3c",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": ".git/objects/3d",
@@ -942,7 +945,7 @@
       "path": ".git/objects/3e",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": ".git/objects/3f",
@@ -1002,7 +1005,7 @@
       "path": ".git/objects/49",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 2
+      "files": 3
     },
     {
       "path": ".git/objects/4a",
@@ -1026,7 +1029,7 @@
       "path": ".git/objects/4d",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 6
+      "files": 7
     },
     {
       "path": ".git/objects/4e",
@@ -1062,7 +1065,7 @@
       "path": ".git/objects/53",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 8
+      "files": 9
     },
     {
       "path": ".git/objects/54",
@@ -1104,7 +1107,7 @@
       "path": ".git/objects/5b",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 4
+      "files": 5
     },
     {
       "path": ".git/objects/5c",
@@ -1116,7 +1119,7 @@
       "path": ".git/objects/5d",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 10
+      "files": 11
     },
     {
       "path": ".git/objects/5e",
@@ -1218,7 +1221,7 @@
       "path": ".git/objects/6e",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 6
+      "files": 7
     },
     {
       "path": ".git/objects/6f",
@@ -1290,7 +1293,7 @@
       "path": ".git/objects/7a",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": ".git/objects/7b",
@@ -1314,7 +1317,7 @@
       "path": ".git/objects/7e",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 3
+      "files": 4
     },
     {
       "path": ".git/objects/7f",
@@ -1392,7 +1395,7 @@
       "path": ".git/objects/8b",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 6
+      "files": 7
     },
     {
       "path": ".git/objects/8c",
@@ -1416,7 +1419,7 @@
       "path": ".git/objects/8f",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 4
+      "files": 5
     },
     {
       "path": ".git/objects/90",
@@ -1428,7 +1431,7 @@
       "path": ".git/objects/91",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 4
+      "files": 5
     },
     {
       "path": ".git/objects/92",
@@ -1446,7 +1449,7 @@
       "path": ".git/objects/94",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 7
     },
     {
       "path": ".git/objects/95",
@@ -1512,7 +1515,7 @@
       "path": ".git/objects/9f",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 7
     },
     {
       "path": ".git/objects/a0",
@@ -1536,7 +1539,7 @@
       "path": ".git/objects/a3",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 2
+      "files": 3
     },
     {
       "path": ".git/objects/a4",
@@ -1572,7 +1575,7 @@
       "path": ".git/objects/a9",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 7
+      "files": 8
     },
     {
       "path": ".git/objects/aa",
@@ -1590,7 +1593,7 @@
       "path": ".git/objects/ac",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 3
+      "files": 4
     },
     {
       "path": ".git/objects/ad",
@@ -1626,13 +1629,13 @@
       "path": ".git/objects/b2",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 7
     },
     {
       "path": ".git/objects/b3",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 4
+      "files": 5
     },
     {
       "path": ".git/objects/b4",
@@ -1752,7 +1755,7 @@
       "path": ".git/objects/c8",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": ".git/objects/c9",
@@ -1782,7 +1785,7 @@
       "path": ".git/objects/cd",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 3
+      "files": 4
     },
     {
       "path": ".git/objects/ce",
@@ -1794,7 +1797,7 @@
       "path": ".git/objects/cf",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 2
+      "files": 3
     },
     {
       "path": ".git/objects/d0",
@@ -1866,7 +1869,7 @@
       "path": ".git/objects/db",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 4
+      "files": 5
     },
     {
       "path": ".git/objects/dc",
@@ -1968,19 +1971,19 @@
       "path": ".git/objects/ec",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 2
+      "files": 3
     },
     {
       "path": ".git/objects/ed",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 3
+      "files": 4
     },
     {
       "path": ".git/objects/ee",
       "parent": ".git/objects",
       "directories": 0,
-      "files": 3
+      "files": 4
     },
     {
       "path": ".git/objects/ef",
@@ -2157,14 +2160,14 @@
       "files": 0
     },
     {
-      "path": ".git/refs/codex/turn-diffs/captures/1796621038856",
+      "path": ".git/refs/codex/turn-diffs/captures/1796710840466",
       "parent": ".git/refs/codex/turn-diffs/captures",
       "directories": 1,
       "files": 0
     },
     {
-      "path": ".git/refs/codex/turn-diffs/captures/1796621038856/cdae865a-1063-4483-86e8-694a9e077c41",
-      "parent": ".git/refs/codex/turn-diffs/captures/1796621038856",
+      "path": ".git/refs/codex/turn-diffs/captures/1796710840466/a22cb90c-ffa2-467b-a27b-81bb0068e725",
+      "parent": ".git/refs/codex/turn-diffs/captures/1796710840466",
       "directories": 0,
       "files": 1
     },
@@ -2181,14 +2184,14 @@
       "files": 0
     },
     {
-      "path": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76/6f941f8f6cb9e363747296d89a82c350",
+      "path": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76/0c1d3d1a0cfa7688a84ed958d95363d2",
       "parent": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76",
       "directories": 1,
       "files": 0
     },
     {
-      "path": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76/6f941f8f6cb9e363747296d89a82c350/1796620911352",
-      "parent": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76/6f941f8f6cb9e363747296d89a82c350",
+      "path": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76/0c1d3d1a0cfa7688a84ed958d95363d2/1796710364362",
+      "parent": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76/0c1d3d1a0cfa7688a84ed958d95363d2",
       "directories": 0,
       "files": 1
     },
@@ -2303,7 +2306,7 @@
     {
       "path": ".git/worktrees",
       "parent": ".git",
-      "directories": 6,
+      "directories": 5,
       "files": 0
     },
     {
@@ -2333,24 +2336,6 @@
     {
       "path": ".git/worktrees/almond-dancer/refs",
       "parent": ".git/worktrees/almond-dancer",
-      "directories": 0,
-      "files": 0
-    },
-    {
-      "path": ".git/worktrees/daffy-pan",
-      "parent": ".git/worktrees",
-      "directories": 2,
-      "files": 6
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/logs",
-      "parent": ".git/worktrees/daffy-pan",
-      "directories": 0,
-      "files": 1
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/refs",
-      "parent": ".git/worktrees/daffy-pan",
       "directories": 0,
       "files": 0
     },
@@ -2487,6 +2472,24 @@
       "files": 0
     },
     {
+      "path": ".tmp",
+      "parent": ".",
+      "directories": 1,
+      "files": 0
+    },
+    {
+      "path": ".tmp/search-thumbnail-build",
+      "parent": ".tmp",
+      "directories": 1,
+      "files": 3
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets",
+      "parent": ".tmp/search-thumbnail-build",
+      "directories": 0,
+      "files": 10
+    },
+    {
       "path": ".vscode",
       "parent": ".",
       "directories": 0,
@@ -2574,7 +2577,7 @@
       "path": "client/src/components/feature/pos",
       "parent": "client/src/components/feature",
       "directories": 0,
-      "files": 13
+      "files": 14
     },
     {
       "path": "client/src/components/feature/print",
@@ -2832,7 +2835,7 @@
       "path": "electron/release",
       "parent": "electron",
       "directories": 3,
-      "files": 5
+      "files": 4
     },
     {
       "path": "electron/release/.icon-ico",
@@ -2844,7 +2847,7 @@
       "path": "electron/release/old",
       "parent": "electron/release",
       "directories": 0,
-      "files": 4
+      "files": 6
     },
     {
       "path": "electron/release/win-unpacked",
@@ -3089,8 +3092,14 @@
     {
       "path": "server/data",
       "parent": "server",
-      "directories": 1,
+      "directories": 2,
       "files": 0
+    },
+    {
+      "path": "server/data/production",
+      "parent": "server/data",
+      "directories": 0,
+      "files": 3
     },
     {
       "path": "server/data/staging",
@@ -3473,6 +3482,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/04/6bcd06c6e408d0c7d3380bfb949bfd1551c205",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/04/8a80667800f8b2e2f96478f2783c35081f92c6",
       "area": "git",
       "kind": "git-metadata"
@@ -3484,6 +3498,11 @@
     },
     {
       "path": ".git/objects/05/8db1a132c81abbd9cb777454d7cca737d42641",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/05/a3dca21305673544ed7dba959afb3b655be885",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -3569,6 +3588,11 @@
     },
     {
       "path": ".git/objects/0a/d9ec333e72ff4d6ce24151bc8cf064506d91a6",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/0a/fffad5e1df112a443b2e4cbc6e28d1bed6daf9",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -3744,6 +3768,11 @@
     },
     {
       "path": ".git/objects/14/20f071e525d45a9b974cce22eb492648e9507e",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/14/2f00a31ef95dbcef6aa79d81a981a04292b837",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -4058,6 +4087,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/24/478e73b0f66d9cea613cab877f5dccf92973c6",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/24/6157e449ede7b1af64e57f8d78c0e880b52633",
       "area": "git",
       "kind": "git-metadata"
@@ -4163,6 +4197,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/28/73262bd1620a32ef26091cdeafbd87639ba335",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/28/7ad6bb60deb6dcdb35b7159deb475aa8bc6012",
       "area": "git",
       "kind": "git-metadata"
@@ -4244,6 +4283,11 @@
     },
     {
       "path": ".git/objects/2c/8ca596b9f1f7d99894e1daa4112c1114963a50",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/2c/cad3820aa4cb9ba88f1dd0d306bb2c4e243915",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -4359,6 +4403,11 @@
     },
     {
       "path": ".git/objects/33/42f008c2e6beea028b1a0db2e8bf3a03443603",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/33/54c129e1468e7e8f9c58d5e3ba825c160097da",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -4553,6 +4602,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/3c/ca5d9d2dac26972bcb72cca65118a5cff2445d",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/3c/dd0b246857ed86e79ec8090af816b5b6a0a33b",
       "area": "git",
       "kind": "git-metadata"
@@ -4584,6 +4638,11 @@
     },
     {
       "path": ".git/objects/3e/007eb51aed73877e2657327664562da6d83c8e",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/3e/277e8b967074fcb4208787d125dc734173b785",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -4838,6 +4897,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/49/d6ddbaf51d4ce3512feb79c3c904999b880064",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/49/ef680092b263b71cf7998e02264df678d03da7",
       "area": "git",
       "kind": "git-metadata"
@@ -4909,6 +4973,11 @@
     },
     {
       "path": ".git/objects/4d/2b943fda4c35b551d5a44ce9e4077d835290e6",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/4d/390745e5b3884ef19c86f85d98b69545e602db",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -5079,6 +5148,11 @@
     },
     {
       "path": ".git/objects/53/5a6864d2f5257e66407d1fa1654a648ea7b190",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/53/62d322697eb8b9cf4171fb08255e2e72cc5e17",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -5268,6 +5342,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/5b/b8b98aae6fd8d3a570fda0665156292f0b108c",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/5c/08ec19b4b5c5c4513965539c2faeced4e24659",
       "area": "git",
       "kind": "git-metadata"
@@ -5329,6 +5408,11 @@
     },
     {
       "path": ".git/objects/5d/bcd713bca406237445d211c3cfb1d808621629",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/5d/fc5d250599211148cab06daebf96a559c04834",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -5678,6 +5762,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/6e/eed8f3043ec191d61c9ed45590fc0bc559d0ba",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/6e/f0a58718641a1edf9d1bfb65836b7959af5af9",
       "area": "git",
       "kind": "git-metadata"
@@ -5968,6 +6057,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/7a/77dd9dc3c3175831cdb73f5cdd78dd6de81788",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/7a/d04130473d305e2e1a33499b4e9e45b994c3a5",
       "area": "git",
       "kind": "git-metadata"
@@ -6029,6 +6123,11 @@
     },
     {
       "path": ".git/objects/7e/58c951521e57f6a3c409ca4e312e097a66c2ba",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/7e/b0c327b1cd3698bedf532952be1996bee4a5b4",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -6313,6 +6412,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/8b/c85d448ddfa198d3fb722cbd204e11e8a43bef",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/8b/eca075fc4e27be59c01dcdf000691052e8f372",
       "area": "git",
       "kind": "git-metadata"
@@ -6413,6 +6517,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/8f/59275941a44c648f8e438ac53fff3cc417a498",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/8f/76d40cbeec2d62dbcad536b1765575c8cbc7f4",
       "area": "git",
       "kind": "git-metadata"
@@ -6454,6 +6563,11 @@
     },
     {
       "path": ".git/objects/91/00fe9b55b2cd6857e967ce6bc2f311f527610f",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/91/0e1e8b5fa88e16bc14d85729405a08ff0b4053",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -6558,7 +6672,17 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/94/8209a70b4b5526baf57ff8cdd13a18c7669f90",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/94/880fdfc8b24ed8cb5c37bb1ca48ca9d8408bcb",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/94/967dc669b04d70cfe9eae2c57d0ee4fda8c865",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -6868,6 +6992,16 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/9f/99488d7a93d2928e2ef3e1a01e41d5c1837664",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/9f/b05295d0d99c4cebf2864cd501fd3d02c7d05f",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/a0/14994cd01f6cdc56abfd3b34c53ac26eaffa13",
       "area": "git",
       "kind": "git-metadata"
@@ -6924,6 +7058,11 @@
     },
     {
       "path": ".git/objects/a3/57505a30353f73a014659cccd1dc3df1424775",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/a3/b877ae189ec1a18686820400797cd1b9049ecf",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -7028,6 +7167,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/a9/a0af7219aa699021eaea4b0cb35fed665aee67",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/a9/a741521025a635d4a2520158db77439cca5a76",
       "area": "git",
       "kind": "git-metadata"
@@ -7094,6 +7238,11 @@
     },
     {
       "path": ".git/objects/ac/0f6d566c1c5ca0a28d2d1ed925dc9780d9d78a",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/ac/3bd49787063f73004b665682d29f3577448136",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -7233,6 +7382,16 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/b2/6e3b27005f9f284377419a518bf89c7aeac6d5",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/b2/9d932145fe81ba0ea255932763f077f85548a0",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/b2/b0c226e14c314105b786ed69a8e9f475a04c54",
       "area": "git",
       "kind": "git-metadata"
@@ -7254,6 +7413,11 @@
     },
     {
       "path": ".git/objects/b3/7c75ef57343c9dbeca60329a8e08509333eae4",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/b3/860278762c3cf372624c6d983563fa496be46b",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -7673,6 +7837,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/c8/bbc9472dc12206df1f1fcf846f23523f5bdabf",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/c8/c8b74792d4847411433aa62af4563118f10aff",
       "area": "git",
       "kind": "git-metadata"
@@ -7773,6 +7942,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/cd/9eaf667523c0669ac61d187e3801e5f2677cc1",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/cd/a80306ee76c4a5145308ebd654cd1403e0a988",
       "area": "git",
       "kind": "git-metadata"
@@ -7784,6 +7958,11 @@
     },
     {
       "path": ".git/objects/ce/005e58e1ec01dd47f814ed0ad9f488e1584d8e",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/cf/a7dbc5d4c8826b2430e3f597c21c2fd878006e",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -8034,6 +8213,11 @@
     },
     {
       "path": ".git/objects/db/d1a276d2353c8bdc75304c729e148f028a5385",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/db/f3e2928cb620be3c2b4bd3aa948bb9b7f63f78",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -8403,6 +8587,11 @@
       "kind": "git-metadata"
     },
     {
+      "path": ".git/objects/ec/058ce307fdc43108cccc17f6752a9deeae7ef5",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
       "path": ".git/objects/ec/38e6f169b35c749b8de3dd696d81e27267c102",
       "area": "git",
       "kind": "git-metadata"
@@ -8414,6 +8603,11 @@
     },
     {
       "path": ".git/objects/ed/4a0515dbd08894c7c2f366b9b70a417c2406a3",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/ed/60f30872ebf977137def75827e12473fe7f065",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -8434,6 +8628,11 @@
     },
     {
       "path": ".git/objects/ee/433c1de19cdcb0e06b78cfa3cf60ad80a1e11a",
+      "area": "git",
+      "kind": "git-metadata"
+    },
+    {
+      "path": ".git/objects/ee/da3c060343416066cdfccb0ee99d0af36dc290",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -8818,12 +9017,12 @@
       "kind": "git-metadata"
     },
     {
-      "path": ".git/refs/codex/turn-diffs/captures/1796621038856/cdae865a-1063-4483-86e8-694a9e077c41/base",
+      "path": ".git/refs/codex/turn-diffs/captures/1796710840466/a22cb90c-ffa2-467b-a27b-81bb0068e725/base",
       "area": "git",
       "kind": "git-metadata"
     },
     {
-      "path": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76/6f941f8f6cb9e363747296d89a82c350/1796620911352/35901305-7d54-4b4c-89c4-b5f0e1832758",
+      "path": ".git/refs/codex/turn-diffs/checkpoints/2797e3945dbb7b78461d4154ed912f76/0c1d3d1a0cfa7688a84ed958d95363d2/1796710364362/762a1a3e-8630-4124-8678-6a5c3add1942",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -8954,41 +9153,6 @@
     },
     {
       "path": ".git/worktrees/almond-dancer/logs/HEAD",
-      "area": "git",
-      "kind": "git-metadata"
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/HEAD",
-      "area": "git",
-      "kind": "git-metadata"
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/ORIG_HEAD",
-      "area": "git",
-      "kind": "git-metadata"
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/commondir",
-      "area": "git",
-      "kind": "git-metadata"
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/gitdir",
-      "area": "git",
-      "kind": "git-metadata"
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/index",
-      "area": "git",
-      "kind": "git-metadata"
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/kilo-agent-manager-metadata.json",
-      "area": "git",
-      "kind": "git-metadata"
-    },
-    {
-      "path": ".git/worktrees/daffy-pan/logs/HEAD",
       "area": "git",
       "kind": "git-metadata"
     },
@@ -9129,6 +9293,97 @@
       ]
     },
     {
+      "path": ".tmp/search-thumbnail-build/assets/company-logo-CBIS-Iy4.png",
+      "area": "workspace",
+      "bytes": 182658,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/company-logo.png",
+      "area": "workspace",
+      "bytes": 182658,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/hero.png",
+      "area": "workspace",
+      "bytes": 13057,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/html2canvas-CS34VovC.js",
+      "area": "workspace",
+      "bytes": 199493,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/index-BEAbNSzV.css",
+      "area": "workspace",
+      "bytes": 101159,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/index-BQ3LvYvN.js",
+      "area": "workspace",
+      "bytes": 1435057,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/index.es-DKc64FgB.js",
+      "area": "workspace",
+      "bytes": 151401,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/purify.es-JEAr64Sr.js",
+      "area": "workspace",
+      "bytes": 27128,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/react.svg",
+      "area": "workspace",
+      "bytes": 4126,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/assets/vite.svg",
+      "area": "workspace",
+      "bytes": 8710,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/favicon.svg",
+      "area": "workspace",
+      "bytes": 72769,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/icons.svg",
+      "area": "workspace",
+      "bytes": 5055,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": ".tmp/search-thumbnail-build/index.html",
+      "area": "workspace",
+      "bytes": 884,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
       "path": ".vscode/settings.json",
       "area": "workspace",
       "bytes": 42,
@@ -9137,6 +9392,20 @@
       "lines": 3,
       "keys": [
         "liveServer.settings.port"
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "area": "workspace",
+      "bytes": 587,
+      "tracked": false,
+      "lines": 5,
+      "kind": "text",
+      "headings": [
+        {
+          "name": "Workspace index",
+          "line": 1
+        }
       ]
     },
     {
@@ -10964,10 +11233,10 @@
     {
       "path": "client/src/components/feature/pos/BillTotals.jsx",
       "area": "client",
-      "bytes": 2494,
+      "bytes": 2164,
       "tracked": true,
+      "lines": 60,
       "kind": "code",
-      "lines": 71,
       "imports": [
         {
           "specifier": "react-i18next",
@@ -10996,11 +11265,11 @@
         },
         {
           "name": "TotalRow",
-          "line": 60
+          "line": 49
         },
         {
           "name": "roundNet",
-          "line": 69
+          "line": 58
         }
       ],
       "exports": [
@@ -11077,10 +11346,10 @@
     {
       "path": "client/src/components/feature/pos/CartPanel.jsx",
       "area": "client",
-      "bytes": 7933,
+      "bytes": 7946,
       "tracked": true,
-      "kind": "code",
       "lines": 233,
+      "kind": "code",
       "imports": [
         {
           "specifier": "react",
@@ -11251,10 +11520,10 @@
     {
       "path": "client/src/components/feature/pos/CatalogSearch.jsx",
       "area": "client",
-      "bytes": 6889,
+      "bytes": 6637,
       "tracked": true,
+      "lines": 182,
       "kind": "code",
-      "lines": 185,
       "imports": [
         {
           "specifier": "react",
@@ -11274,60 +11543,65 @@
           "target": "client/src/components/ui/input.jsx"
         },
         {
-          "specifier": "@/components/feature/pos/VariantPickerDialog",
+          "specifier": "@/components/feature/pos/ProductThumbnail",
           "line": 5,
+          "target": "client/src/components/feature/pos/ProductThumbnail.jsx"
+        },
+        {
+          "specifier": "@/components/feature/pos/VariantPickerDialog",
+          "line": 6,
           "target": "client/src/components/feature/pos/VariantPickerDialog.jsx"
         },
         {
           "specifier": "@/context/PosContext",
-          "line": 6,
+          "line": 7,
           "target": "client/src/context/PosContext.jsx"
         },
         {
           "specifier": "@/hooks/useCart",
-          "line": 7,
+          "line": 8,
           "target": "client/src/hooks/useCart.js"
         },
         {
           "specifier": "@/hooks/useProducts",
-          "line": 8,
+          "line": 9,
           "target": "client/src/hooks/useProducts.js"
         },
         {
           "specifier": "@/lib/variantResolve",
-          "line": 9,
+          "line": 10,
           "target": "client/src/lib/variantResolve.js"
         },
         {
           "specifier": "sonner",
-          "line": 10
+          "line": 11
         },
         {
           "specifier": "@/lib/utils",
-          "line": 11,
+          "line": 12,
           "target": "client/src/lib/utils.js"
         },
         {
           "specifier": "@/lib/formatCurrency",
-          "line": 12,
+          "line": 13,
           "target": "client/src/lib/formatCurrency.js"
         },
         {
           "specifier": "@/components/feature/pos/posStyles",
-          "line": 13,
+          "line": 14,
           "target": "client/src/components/feature/pos/posStyles.js"
         }
       ],
       "definitions": [
         {
           "name": "CatalogSearch",
-          "line": 19
+          "line": 20
         }
       ],
       "exports": [
         {
           "name": "CatalogSearch",
-          "line": 19
+          "line": 20
         }
       ],
       "referencedBy": [
@@ -11513,76 +11787,73 @@
     {
       "path": "client/src/components/feature/pos/ProductCard.jsx",
       "area": "client",
-      "bytes": 5753,
+      "bytes": 4788,
       "tracked": true,
+      "lines": 136,
       "kind": "code",
-      "lines": 160,
       "imports": [
         {
-          "specifier": "react",
+          "specifier": "react-i18next",
           "line": 1
         },
         {
-          "specifier": "lucide-react",
-          "line": 2
-        },
-        {
-          "specifier": "react-i18next",
-          "line": 3
+          "specifier": "@/components/feature/pos/ProductThumbnail",
+          "line": 2,
+          "target": "client/src/components/feature/pos/ProductThumbnail.jsx"
         },
         {
           "specifier": "@/lib/cartMath",
-          "line": 4,
+          "line": 3,
           "target": "client/src/lib/cartMath.js"
         },
         {
           "specifier": "@/lib/formatCurrency",
-          "line": 5,
+          "line": 4,
           "target": "client/src/lib/formatCurrency.js"
         },
         {
           "specifier": "@/lib/utils",
-          "line": 6,
+          "line": 5,
           "target": "client/src/lib/utils.js"
         },
         {
           "specifier": "@/lib/variantResolve",
-          "line": 7,
+          "line": 6,
           "target": "client/src/lib/variantResolve.js"
         },
         {
           "specifier": "@/assets/pos/cart-button.svg",
-          "line": 8,
+          "line": 7,
           "target": "client/src/assets/pos/cart-button.svg"
         },
         {
           "specifier": "@/components/ui/button",
-          "line": 9,
+          "line": 8,
           "target": "client/src/components/ui/button.jsx"
         }
       ],
       "definitions": [
         {
           "name": "KIND_TONE",
-          "line": 12
+          "line": 11
         },
         {
           "name": "STOCK_TONE",
-          "line": 18
+          "line": 17
         },
         {
           "name": "resolveKind",
-          "line": 24
+          "line": 23
         },
         {
           "name": "ProductCard",
-          "line": 32
+          "line": 31
         }
       ],
       "exports": [
         {
           "name": "ProductCard",
-          "line": 32
+          "line": 31
         }
       ],
       "referencedBy": [
@@ -11664,6 +11935,49 @@
       ],
       "referencedBy": [
         "client/src/pages/cashier/pos/PosPage.jsx"
+      ]
+    },
+    {
+      "path": "client/src/components/feature/pos/ProductThumbnail.jsx",
+      "area": "client",
+      "bytes": 1377,
+      "tracked": true,
+      "lines": 48,
+      "kind": "code",
+      "imports": [
+        {
+          "specifier": "react",
+          "line": 1
+        },
+        {
+          "specifier": "lucide-react",
+          "line": 2
+        },
+        {
+          "specifier": "react-i18next",
+          "line": 3
+        },
+        {
+          "specifier": "@/lib/utils",
+          "line": 4,
+          "target": "client/src/lib/utils.js"
+        }
+      ],
+      "definitions": [
+        {
+          "name": "ProductThumbnail",
+          "line": 6
+        }
+      ],
+      "exports": [
+        {
+          "name": "ProductThumbnail",
+          "line": 6
+        }
+      ],
+      "referencedBy": [
+        "client/src/components/feature/pos/CatalogSearch.jsx",
+        "client/src/components/feature/pos/ProductCard.jsx"
       ]
     },
     {
@@ -15071,10 +15385,10 @@
     {
       "path": "client/src/i18n/locales/en/translation.json",
       "area": "client",
-      "bytes": 34332,
+      "bytes": 34326,
       "tracked": true,
-      "kind": "text",
       "lines": 809,
+      "kind": "text",
       "keys": [
         "brand",
         "language",
@@ -15120,10 +15434,10 @@
     {
       "path": "client/src/i18n/locales/ur/translation.json",
       "area": "client",
-      "bytes": 46431,
+      "bytes": 46426,
       "tracked": true,
-      "kind": "text",
       "lines": 808,
+      "kind": "text",
       "keys": [
         "brand",
         "language",
@@ -16914,6 +17228,7 @@
         "client/src/components/feature/pos/PosPagination.jsx",
         "client/src/components/feature/pos/ProductCard.jsx",
         "client/src/components/feature/pos/ProductGrid.jsx",
+        "client/src/components/feature/pos/ProductThumbnail.jsx",
         "client/src/components/feature/pos/SaleTabs.jsx",
         "client/src/components/feature/pos/VariantPickerDialog.jsx",
         "client/src/components/shared/BrandLogo.jsx",
@@ -20538,7 +20853,7 @@
     {
       "path": "electron/config/env.active.json",
       "area": "electron",
-      "bytes": 81,
+      "bytes": 82,
       "tracked": false,
       "kind": "build-artifact"
     },
@@ -20611,23 +20926,16 @@
       "kind": "build-artifact"
     },
     {
-      "path": "electron/release/FluxOne-Setup-1.1.0 Production.exe",
+      "path": "electron/release/FluxOne-Setup-1.1.0 Staging.exe",
       "area": "electron",
-      "bytes": 127380505,
-      "tracked": false,
-      "kind": "build-artifact"
-    },
-    {
-      "path": "electron/release/FluxOne-Setup-1.1.0 staging.exe",
-      "area": "electron",
-      "bytes": 127325270,
+      "bytes": 127380476,
       "tracked": false,
       "kind": "build-artifact"
     },
     {
       "path": "electron/release/FluxOne-Setup-1.1.0.exe.blockmap",
       "area": "electron",
-      "bytes": 134082,
+      "bytes": 134121,
       "tracked": false,
       "kind": "build-artifact"
     },
@@ -20642,6 +20950,13 @@
       "path": "electron/release/builder-effective-config.yaml",
       "area": "electron",
       "bytes": 1182,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": "electron/release/old/FluxOne-Setup-1.1.0 Production 0712.exe",
+      "area": "electron",
+      "bytes": 127380505,
       "tracked": false,
       "kind": "build-artifact"
     },
@@ -20670,6 +20985,13 @@
       "path": "electron/release/old/FluxOne-Setup-1.1.0 Staging.exe",
       "area": "electron",
       "bytes": 127288630,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": "electron/release/old/FluxOne-Setup-1.1.0 staging 0712.exe",
+      "area": "electron",
+      "bytes": 127325270,
       "tracked": false,
       "kind": "build-artifact"
     },
@@ -21276,7 +21598,7 @@
     {
       "path": "electron/release/win-unpacked/resources/config/env.active.json",
       "area": "electron",
-      "bytes": 81,
+      "bytes": 82,
       "tracked": false,
       "workspaceCounterpart": "electron/config/env.active.json",
       "sameBytesAsCounterpart": true,
@@ -23736,9 +24058,30 @@
       ]
     },
     {
+      "path": "server/data/production/fluxone-prod.db",
+      "area": "server",
+      "bytes": 823296,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
+      "path": "server/data/production/fluxone-prod.db-shm",
+      "area": "server",
+      "bytes": 32768,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
+      "path": "server/data/production/fluxone-prod.db-wal",
+      "area": "server",
+      "bytes": 4128272,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
       "path": "server/data/staging/fluxone-staging.db",
       "area": "server",
-      "bytes": 634880,
+      "bytes": 4096,
       "tracked": false,
       "kind": "sqlite-artifact"
     },
@@ -23752,7 +24095,7 @@
     {
       "path": "server/data/staging/fluxone-staging.db-wal",
       "area": "server",
-      "bytes": 4120032,
+      "bytes": 2158912,
       "tracked": false,
       "kind": "sqlite-artifact"
     },
