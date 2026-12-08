@@ -99,6 +99,7 @@
     "passwordPlaceholder": "Enter password",
     "passwordRequired": "Password is required",
     "loginFailed": "Login failed",
+    "accountDeactivated": "Your account is deactivated. Please contact your admin.",
     "signingIn": "Signing in…",
     "submit": "Login",
     "cloudHint": "Use Branch Manager or Cashier login IDs from FluxOne Inventory (synced after Setup).",

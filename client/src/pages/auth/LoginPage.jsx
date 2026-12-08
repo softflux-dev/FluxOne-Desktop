@@ -62,7 +62,11 @@ export default function LoginPage() {
     setFormError('')
     const result = await run(async () => login(values))
     if (!result?.success) {
-      setFormError(result?.error || t('login.loginFailed'))
+      setFormError(
+        result?.code === 'ACCOUNT_DEACTIVATED'
+          ? t('login.accountDeactivated')
+          : result?.error || t('login.loginFailed'),
+      )
       return
     }
     setSessionModal({ role: result.data.role, syncOk: Boolean(result.data.syncOk) })

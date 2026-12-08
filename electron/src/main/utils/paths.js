@@ -7,7 +7,6 @@ const DEFAULT_API_PORT = 3000
 const DEFAULT_VITE_PORT = 5173
 const SQLITE_NAME = 'fluxone.db'
 const SQLITE_SIDECARS = ['fluxone.db-wal', 'fluxone.db-shm']
-const SNAPSHOT_STAMP = 'fluxone.snapshot'
 
 // Filled by splash bootstrap after free-port probe
 let resolvedApiPort = null
@@ -25,19 +24,6 @@ function dbEnvName() {
   const env = getActiveEnvironment()
   if (env === 'staging') return 'staging'
   return 'prod'
-}
-
-function snapshotStampPath(dbFile) {
-  return path.join(path.dirname(dbFile), SNAPSHOT_STAMP)
-}
-
-function readStamp(stampFile) {
-  if (!fs.existsSync(stampFile)) return ''
-  return String(fs.readFileSync(stampFile, 'utf8')).trim()
-}
-
-function writeStamp(stampFile, id) {
-  fs.writeFileSync(stampFile, `${id}\n`)
 }
 
 /** electron/ package root (src/main/utils → ../../../) */
@@ -116,25 +102,20 @@ function sqlitePath() {
     return dest
   }
 
+  const destDir = path.join(app.getPath('userData'), 'data')
+  fs.mkdirSync(destDir, { recursive: true })
+  const dest = path.join(destDir, `fluxone-${suffix}.db`)
+  // Existing installations use the server's migrations and keep their local data.
+  if (fs.existsSync(dest)) return dest
+
   const src = bundledSqlitePath()
   if (!fs.existsSync(src)) {
     throw new Error(
       `Bundled database not found at ${src}. Rebuild the installer with server/data/fluxone.db present.`,
     )
   }
-
-  const destDir = path.join(app.getPath('userData'), 'data')
-  fs.mkdirSync(destDir, { recursive: true })
-  const dest = path.join(destDir, `fluxone-${suffix}.db`)
-  const bundledId = readStamp(snapshotStampPath(src))
-  const installedId = readStamp(snapshotStampPath(dest))
-  const needCopy = !fs.existsSync(dest) || !bundledId || bundledId !== installedId
-
-  if (needCopy) {
-    copySqliteFiles(src, dest)
-    if (bundledId) writeStamp(snapshotStampPath(dest), bundledId)
-    console.log(`[fluxone] installed snapshot DB → ${dest}`)
-  }
+  copySqliteFiles(src, dest)
+  console.log(`[fluxone] installed snapshot DB → ${dest}`)
   return dest
 }
 

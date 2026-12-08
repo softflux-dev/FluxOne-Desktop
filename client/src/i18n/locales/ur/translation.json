@@ -98,6 +98,7 @@
     "passwordPlaceholder": "پاس ورڈ درج کریں",
     "passwordRequired": "پاس ورڈ ضروری ہے",
     "loginFailed": "لاگ اِن ناکام",
+    "accountDeactivated": "آپ کا اکاؤنٹ غیر فعال ہے۔ براہِ کرم اپنے ایڈمن سے رابطہ کریں۔",
     "signingIn": "سائن اِن ہو رہا ہے…",
     "submit": "لاگ اِن",
     "cloudHint": "FluxOne Inventory سے برانچ مینیجر یا کیشئر کی لاگ اِن آئی ڈی استعمال کریں (سیٹ اپ کے بعد سنک ہوتی ہیں)۔",

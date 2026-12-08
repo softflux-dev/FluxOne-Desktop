@@ -5,12 +5,12 @@
     "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1809,
-    "projectFiles": 599,
+    "files": 1810,
+    "projectFiles": 600,
     "counts": {
       "git-metadata": 1210,
       "text": 31,
-      "build-artifact": 255,
+      "build-artifact": 256,
       "local-environment": 2,
       "code": 268,
       "lockfile": 4,
@@ -2835,7 +2835,7 @@
       "path": "electron/release",
       "parent": "electron",
       "directories": 3,
-      "files": 4
+      "files": 5
     },
     {
       "path": "electron/release/.icon-ico",
@@ -20929,6 +20929,13 @@
       "path": "electron/release/FluxOne-Setup-1.1.0 Staging.exe",
       "area": "electron",
       "bytes": 127380476,
+      "tracked": false,
+      "kind": "build-artifact"
+    },
+    {
+      "path": "electron/release/FluxOne-Setup-1.1.0-Staging-Login-Fix.exe",
+      "area": "electron",
+      "bytes": 127349791,
       "tracked": false,
       "kind": "build-artifact"
     },
