@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Camera, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
+import ProductThumbnail from '@/components/feature/pos/ProductThumbnail'
 import VariantPickerDialog from '@/components/feature/pos/VariantPickerDialog'
 import { usePos } from '@/context/PosContext'
 import { useCart } from '@/hooks/useCart'
@@ -148,11 +149,7 @@ export default function CatalogSearch() {
                   await addSellable(p)
                 }}
               >
-                <img
-                  src={p.imageUrl || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8Zm9vZHxlbnwwfHwwfHx8MA%3D%3D'}
-                  alt={p.imageUrl ? p.name : t('pos.productImageAlt')}
-                  className="size-8 shrink-0 rounded-md object-cover bg-muted"
-                />
+                <ProductThumbnail src={p.imageUrl} alt={p.name} compact />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">
                     {displayName}

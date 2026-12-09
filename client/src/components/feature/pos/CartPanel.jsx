@@ -1,29 +1,55 @@
 import { useEffect, useState } from 'react'
 import { Minus, Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { apiRequest } from '@/api/apiHelper'
+import { ENDPOINTS } from '@/api/endpoints'
 import { useCart } from '@/hooks/useCart'
 import { formatMoney } from '@/lib/formatCurrency'
+import { useAppSelector } from '@/rtk/hooks'
+import { selectProductsRefreshTick } from '@/rtk/features/catalog/catalogSlice'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import cartEmptyIcon from '@/assets/pos/cart-empty.svg'
 
-function CartQtyControl({ lineId, qty, disabled, onCommit }) {
+function CartQtyControl({ lineId, qty, sku, disabled, onCommit }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(String(qty))
   const [busy, setBusy] = useState(false)
+  const [maxQty, setMaxQty] = useState(null)
+  const refreshTick = useAppSelector(selectProductsRefreshTick)
+
+  useEffect(() => {
+    let current = true
+    setMaxQty(null)
+    if (sku) {
+      apiRequest(ENDPOINTS.productBySku(sku))
+        .then(({ product }) => {
+          if (current && Number.isSafeInteger(product?.stock)) {
+            setMaxQty(Math.max(0, product.stock))
+          }
+        })
+        .catch((error) => {
+          if (current && error.code === 'INSUFFICIENT_STOCK') setMaxQty(0)
+        })
+    }
+    return () => {
+      current = false
+    }
+  }, [sku, refreshTick])
 
   useEffect(() => {
     setDraft(String(qty))
   }, [qty])
 
   const commit = async (raw) => {
+    if (!maxQty || busy || disabled) return
     const trimmed = String(raw ?? '').trim()
     if (trimmed === '') {
       setDraft(String(qty))
       return
     }
-    const n = Number(trimmed)
+    const n = Math.min(Number(trimmed), maxQty)
     if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
       setDraft(String(qty))
       toast.error(t('cart.invalidQty'))
@@ -33,9 +59,11 @@ function CartQtyControl({ lineId, qty, disabled, onCommit }) {
       setDraft(String(qty))
       return
     }
+    setDraft(String(n))
     setBusy(true)
     try {
-      await onCommit(lineId, n)
+      const result = await onCommit(lineId, n)
+      if (result && !result.success) setDraft(String(qty))
     } finally {
       setBusy(false)
     }
@@ -66,12 +94,12 @@ function CartQtyControl({ lineId, qty, disabled, onCommit }) {
         type="text"
         inputMode="numeric"
         pattern="[0-9]*"
-        disabled={busy || disabled}
+        disabled={busy || disabled || !maxQty}
         value={draft}
         onChange={(e) => {
           // Digits only while typing; empty allowed mid-edit
           const v = e.target.value.replace(/[^\d]/g, '')
-          setDraft(v)
+          setDraft(v === '' ? '' : String(Math.min(Number(v), maxQty)))
         }}
         onBlur={() => commit(draft)}
         onKeyDown={(e) => {
@@ -90,12 +118,17 @@ function CartQtyControl({ lineId, qty, disabled, onCommit }) {
       <button
         type="button"
         className="cursor-pointer p-1.5 hover:bg-muted disabled:opacity-50 sm:p-2"
-        disabled={busy || disabled}
+        disabled={busy || disabled || maxQty === null || qty >= maxQty}
         onClick={() => bump(qty + 1)}
         aria-label={t('cart.increaseQty')}
       >
         <Plus className="size-3.5" />
       </button>
+      {maxQty !== null && (
+        <span className="pe-1.5 text-xs whitespace-nowrap text-muted-foreground">
+          ({t('cart.maxQty', { max: maxQty, defaultValue: 'Max: {{max}}' })})
+        </span>
+      )}
     </div>
   )
 }
@@ -177,7 +210,7 @@ export default function CartPanel({ listHeightPx = 260 }) {
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold sm:text-[15px]">
-                    {line.variantLabel}
+                    {line.variantLabel || line.name}
                   </p>
                   {line.variantLabel ? (
                     <p className="truncate text-xs text-muted-foreground mt-0.5">
@@ -203,6 +236,7 @@ export default function CartPanel({ listHeightPx = 260 }) {
                     <CartQtyControl
                       lineId={line.lineId}
                       qty={line.qty}
+                      sku={line.sku}
                       onCommit={handleQty}
                     />
                   ) : (

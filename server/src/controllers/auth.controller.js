@@ -61,14 +61,21 @@ export function login(req, res) {
 
     const online = isRequestOnline(req);
     const employee = authModel.findEmployeeByUserId(userId);
-    if (!employee || !employee.isActive) {
-      return error(res, 'Invalid user ID or password', 401);
-    }
-    if (!passwordMatches(password, employee.passwordHash)) {
+    if (!employee || !passwordMatches(password, employee.passwordHash)) {
       return error(res, 'Invalid user ID or password', 401);
     }
 
     const isCashier = employee.role === ROLES.CASHIER;
+    if (!employee.isActive) {
+      return isCashier
+        ? error(
+            res,
+            'Your account is deactivated. Please contact your admin.',
+            403,
+            ERROR_CODE.ACCOUNT_DEACTIVATED
+          )
+        : error(res, 'Invalid user ID or password', 401);
+    }
 
     // Admin: always local login (network down is OK).
     // Cashier: first login / after 24h needs network. Logout does not clear the 24h window.

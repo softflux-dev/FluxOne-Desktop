@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import { ImageOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import ProductThumbnail from '@/components/feature/pos/ProductThumbnail'
 import { stockTone } from '@/lib/cartMath'
 import { formatMoney } from '@/lib/formatCurrency'
 import { cn } from '@/lib/utils'
@@ -31,11 +30,9 @@ function resolveKind(p, isParent) {
 
 export default function ProductCard({ product: p, onSelect, onViewBundle }) {
   const { t } = useTranslation()
-  const [imageFailed, setImageFailed] = useState(false)
   const isParent = isVariantParent(p)
   const tone = stockTone(p.stock)
   const outOfStock = !isParent && p.stock <= 0
-  const hasImage = Boolean(p.imageUrl) && !imageFailed
 
   const kind = resolveKind(p, isParent)
   // Same pill, same place, for every product: Single / Bundle / Variants
@@ -69,28 +66,7 @@ export default function ProductCard({ product: p, onSelect, onViewBundle }) {
         onClick={() => onSelect(p)}
         className="flex w-full cursor-pointer flex-col border-0 bg-transparent p-0 text-start disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {/* Image, or a "No image" placeholder */}
-        <div className="aspect-[194/109] w-full overflow-hidden rounded-[10px] bg-muted">
-          {hasImage ? (
-            <img
-              src={p.imageUrl}
-              alt={p.name}
-              onError={() => setImageFailed(true)}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div
-              role="img"
-              aria-label={t('pos.noImage', { defaultValue: 'No image' })}
-              className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground"
-            >
-              <ImageOff className="size-8 sm:size-9" strokeWidth={1.5} />
-              <span className="text-[11px] font-medium sm:text-xs">
-                {t('pos.noImage', { defaultValue: 'No image' })}
-              </span>
-            </div>
-          )}
-        </div>
+        <ProductThumbnail src={p.imageUrl} alt={p.name} />
 
         {/* Name + kind badge (same place for every product) */}
         <div className="mt-1.5 flex w-full items-start justify-between gap-2 pl-1.5 sm:pl-2">
