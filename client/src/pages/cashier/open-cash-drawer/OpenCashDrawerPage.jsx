@@ -11,6 +11,41 @@ import { useAuth } from '@/context/AuthContext'
 import { CTA_MIN_PENDING_MS, useMinPending } from '@/hooks/useMinPending'
 import { PATHS } from '@/router/paths'
 
+const MAX_FLOAT = 5_000_000
+const MAX_DECIMALS = 2
+// "5,000,000.00" = 12 characters
+const MAX_INPUT_LENGTH = 12
+
+// Keeps only digits and one decimal point, caps the value at MAX_FLOAT,
+// and formats the integer part with thousands separators.
+function sanitizeFloatInput(raw) {
+  const hasDot = raw.includes('.')
+  const cleaned = raw.replace(/[^\d.]/g, '')
+
+  const [rawInt = '', ...rest] = cleaned.split('.')
+  const rawDec = rest.join('').slice(0, MAX_DECIMALS)
+
+  // remove leading zeros ("007" -> "7"), keep a single "0"
+  let intPart = rawInt.replace(/^0+(?=\d)/, '')
+  // a value like ".5" becomes "0.5"
+  if (!intPart && hasDot) intPart = '0'
+
+  const numeric = Number(`${intPart || '0'}.${rawDec || '0'}`)
+  if (numeric > MAX_FLOAT) {
+    return { value: MAX_FLOAT.toLocaleString('en-US'), exceeded: true }
+  }
+
+  const formattedInt = intPart ? Number(intPart).toLocaleString('en-US') : ''
+  return {
+    value: hasDot ? `${formattedInt}.${rawDec}` : formattedInt,
+    exceeded: false,
+  }
+}
+
+function parseFloatValue(value) {
+  return Number(String(value).replace(/,/g, ''))
+}
+
 export default function OpenCashDrawerPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -27,8 +62,37 @@ export default function OpenCashDrawerPage() {
     if (cashDrawerOpen) navigate(PATHS.pos, { replace: true })
   }, [cashDrawerOpen, navigate])
 
+  const maxMessage = t('openCashDrawer.floatTooLarge', {
+    max: MAX_FLOAT.toLocaleString('en-US'),
+    defaultValue: 'Opening cash float cannot exceed {{max}}.',
+  })
+
+  const handleFloatChange = (e) => {
+    const { value, exceeded } = sanitizeFloatInput(e.target.value)
+    setFloatAmount(value)
+    // show the message whenever the user tries to go above the maximum,
+    // and clear it as soon as the input is valid again
+    setError(exceeded ? maxMessage : '')
+  }
+
+  const handleFloatBlur = () => {
+    // "1,200." -> "1,200"
+    setFloatAmount((prev) => (prev.endsWith('.') ? prev.slice(0, -1) : prev))
+  }
+
   const handleConfirm = async () => {
     setError('')
+
+    const amount = parseFloatValue(floatAmount)
+    if (!floatAmount.trim() || Number.isNaN(amount)) {
+      setError(t('openCashDrawer.floatRequired', 'Please enter a valid opening cash float.'))
+      return
+    }
+    if (amount > MAX_FLOAT) {
+      setError(maxMessage)
+      return
+    }
+
     const result = await run(async () => openCashDrawer(floatAmount))
     if (!result?.success) {
       setError(result?.error || t('openCashDrawer.failedOpen'))
@@ -47,8 +111,8 @@ export default function OpenCashDrawerPage() {
 
   return (
     <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-4 py-10 sm:items-center">
-      <Card className="w-full max-w-lg rounded-2xl border-border bg-card py-0 shadow-[var(--app-shadow)]">
-        <CardContent className="space-y-6 p-8 sm:p-10">
+      <Card className="w-full max-w-lg min-w-0 overflow-hidden rounded-2xl border-border bg-card py-0 shadow-[var(--app-shadow)]">
+        <CardContent className="min-w-0 space-y-6 p-8 sm:p-10">
           <p className="text-xs font-semibold tracking-wide text-primary uppercase">
             {stepEyebrow}
           </p>
@@ -62,7 +126,7 @@ export default function OpenCashDrawerPage() {
             </p>
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="opening-float" className="font-semibold">
               {t('openCashDrawer.floatLabel', { currency: currencyLabel() })}
             </Label>
@@ -70,14 +134,20 @@ export default function OpenCashDrawerPage() {
               id="opening-float"
               type="text"
               inputMode="decimal"
+              autoComplete="off"
+              maxLength={MAX_INPUT_LENGTH}
               value={floatAmount}
-              onChange={(e) => setFloatAmount(e.target.value)}
-              className="h-11"
+              onChange={handleFloatChange}
+              onBlur={handleFloatBlur}
+              className="h-11 w-full min-w-0 truncate tabular-nums"
               placeholder={t('openCashDrawer.floatPlaceholder')}
+              aria-invalid={error ? true : undefined}
             />
           </div>
 
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {error ? (
+            <p className="text-sm break-words text-destructive">{error}</p>
+          ) : null}
 
           <div className="flex flex-col gap-3 sm:flex-row">
             <Button
