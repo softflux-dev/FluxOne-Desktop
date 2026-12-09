@@ -60,7 +60,12 @@ export default function LoginPage() {
 
   const onSubmit = async (values) => {
     setFormError('')
-    const result = await run(async () => login(values))
+    // Trim only the ID/email (password is left untouched)
+    const cleanValues = {
+      ...values,
+      userId: values.userId.trim(),
+    }
+    const result = await run(async () => login(cleanValues))
     if (!result?.success) {
       setFormError(
         result?.code === 'ACCOUNT_DEACTIVATED'
@@ -130,7 +135,16 @@ export default function LoginPage() {
               autoComplete="username"
               placeholder={t('login.userIdPlaceholder')}
               className="h-11"
-              {...register('userId')}
+              {...register('userId', {
+                onChange: (e) => {
+                  // block spaces at the start
+                  e.target.value = e.target.value.replace(/^\s+/, '')
+                },
+                onBlur: (e) => {
+                  // remove trailing spaces when leaving the field
+                  e.target.value = e.target.value.trimEnd()
+                },
+              })}
             />
             {errors.userId ? (
               <p className="text-sm text-destructive">{errors.userId.message}</p>
