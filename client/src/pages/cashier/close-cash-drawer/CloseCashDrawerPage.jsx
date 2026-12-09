@@ -12,9 +12,48 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/context/AuthContext'
 import { useCashDrawer } from '@/hooks/useCashDrawer'
 import { CTA_MIN_PENDING_MS, useMinPending } from '@/hooks/useMinPending'
-import { formatMoney, formatMoneyInput, parseMoneyInput } from '@/lib/formatCurrency'
+import { formatMoney, formatMoneyInput } from '@/lib/formatCurrency'
 import { VARIANCE_PIN_THRESHOLD } from '@/lib/constants'
 import { PATHS } from '@/router/paths'
+
+// Counted cash includes the opening float (max 5,000,000) plus the day's sales,
+// so its cap is higher than the opening float cap. Change here if needed.
+const MAX_COUNTED_CASH = 50_000_000
+const MAX_DECIMALS = 2
+const MAX_REMARKS_LENGTH = 200
+const MAX_PASSWORD_LENGTH = 128
+
+const formatNumber = (n) =>
+  Number(n).toLocaleString('en-US', { maximumFractionDigits: MAX_DECIMALS })
+
+// Keeps only digits and one decimal point (max 2 decimals), removes leading zeros,
+// adds thousands separators, and clamps to `max`.
+// Returns { value, exceeded } so the caller can show a message.
+function sanitizeAmountInput(raw, max) {
+  const hasDot = raw.includes('.')
+  const cleaned = raw.replace(/[^\d.]/g, '')
+
+  const [rawInt = '', ...rest] = cleaned.split('.')
+  const rawDec = rest.join('').slice(0, MAX_DECIMALS)
+
+  let intPart = rawInt.replace(/^0+(?=\d)/, '')
+  if (!intPart && hasDot) intPart = '0'
+
+  const numeric = Number(`${intPart || '0'}.${rawDec || '0'}`)
+  if (numeric > max) {
+    return { value: formatNumber(max), exceeded: true }
+  }
+
+  const formattedInt = intPart ? Number(intPart).toLocaleString('en-US') : ''
+  return {
+    value: hasDot ? `${formattedInt}.${rawDec}` : formattedInt,
+    exceeded: false,
+  }
+}
+
+function parseAmount(value) {
+  return Number(String(value).replace(/,/g, ''))
+}
 
 export default function CloseCashDrawerPage() {
   const { t } = useTranslation()
@@ -36,11 +75,64 @@ export default function CloseCashDrawerPage() {
   }, [cashDrawerOpen, busy, navigate])
 
   const expectedCash = Number(expected?.expectedCash) || 0
-  const counted = countedCash === '' ? null : parseMoneyInput(countedCash)
+  // never block "Exact amount" if the expected cash is above the normal cap
+  const maxCounted = Math.max(MAX_COUNTED_CASH, Math.ceil(expectedCash))
+  const counted = countedCash === '' ? null : parseAmount(countedCash)
+
+  const countedTooLargeMessage = t('closeCashDrawer.countedTooLarge', {
+    max: formatNumber(maxCounted),
+    defaultValue: 'Counted cash cannot exceed {{max}}.',
+  })
+  const remarksTooLongMessage = t('closeCashDrawer.remarksTooLong', {
+    max: MAX_REMARKS_LENGTH,
+    defaultValue: 'Remarks cannot exceed {{max}} characters.',
+  })
+
+  const isNoDrawerError = (message) =>
+    message === t('closeCashDrawer.noDrawerOpen') ||
+    String(message).toLowerCase().includes('no cash drawer is open')
+
+  // Clears a validation message when the user edits a field, but keeps the
+  // "no drawer open" state (it has its own sign-out / open-drawer buttons).
+  const clearError = () => setError((prev) => (isNoDrawerError(prev) ? prev : ''))
+
+  const handleCountedChange = (e) => {
+    const { value, exceeded } = sanitizeAmountInput(e.target.value, maxCounted)
+    setCountedCash(value)
+    if (exceeded) {
+      setError(countedTooLargeMessage)
+    } else {
+      clearError()
+    }
+  }
+
+  const handleCountedBlur = () => {
+    // "1,200." -> "1,200"
+    setCountedCash((prev) => (prev.endsWith('.') ? prev.slice(0, -1) : prev))
+  }
+
+  const handleRemarksChange = (e) => {
+    // block spaces at the start
+    const value = e.target.value.replace(/^\s+/, '')
+    if (value.length > MAX_REMARKS_LENGTH) {
+      setRemarks(value.slice(0, MAX_REMARKS_LENGTH))
+      setError(remarksTooLongMessage)
+      return
+    }
+    setRemarks(value)
+    clearError()
+  }
+
+  const handleManagerPasswordChange = (e) => {
+    // password is never trimmed or altered, only length-limited
+    setManagerPassword(e.target.value.slice(0, MAX_PASSWORD_LENGTH))
+    clearError()
+  }
 
   const fillExact = () => {
     // Whole rupees — same Exact pattern as CashPay (no float strings)
-    setCountedCash(formatMoneyInput(expectedCash))
+    setCountedCash(sanitizeAmountInput(formatMoneyInput(expectedCash), maxCounted).value)
+    clearError()
   }
 
   const variance = useMemo(() => {
@@ -53,16 +145,36 @@ export default function CloseCashDrawerPage() {
     variance !== null && Math.abs(variance) > VARIANCE_PIN_THRESHOLD
 
   const handleConfirm = async () => {
+    if (busy || isClosing) return
     setError('')
+
+    // Never close against an unknown expected amount (it would be treated as 0)
+    if (!expected) {
+      setError(
+        t(
+          'closeCashDrawer.expectedUnavailable',
+          'Expected cash could not be loaded. Please try again.',
+        ),
+      )
+      return
+    }
     if (counted === null || Number.isNaN(counted) || counted < 0) {
       setError(t('closeCashDrawer.invalidCounted'))
+      return
+    }
+    if (counted > maxCounted) {
+      setError(countedTooLargeMessage)
       return
     }
     if (needsRemarks && !String(remarks).trim()) {
       setError(t('closeCashDrawer.remarksWhenVariance'))
       return
     }
-    if (needsManagerPassword && !String(managerPassword).trim()) {
+    if (String(remarks).length > MAX_REMARKS_LENGTH) {
+      setError(remarksTooLongMessage)
+      return
+    }
+    if (needsManagerPassword && !managerPassword.trim()) {
       setError(
         t('closeCashDrawer.managerPasswordWhenVariance', {
           threshold: VARIANCE_PIN_THRESHOLD,
@@ -75,9 +187,8 @@ export default function CloseCashDrawerPage() {
       const result = await closeCashDrawer({
         countedCash: counted,
         remarks: String(remarks).trim() || undefined,
-        managerPassword: needsManagerPassword
-          ? String(managerPassword).trim()
-          : undefined,
+        // sent exactly as typed (passwords are not trimmed)
+        managerPassword: needsManagerPassword ? managerPassword : undefined,
       })
       if (!result.success) {
         return {
@@ -133,16 +244,14 @@ export default function CloseCashDrawerPage() {
     navigate(PATHS.login, { replace: true })
   }
 
-  const noDrawerOpen =
-    error === t('closeCashDrawer.noDrawerOpen') ||
-    String(error).toLowerCase().includes('no cash drawer is open')
+  const noDrawerOpen = isNoDrawerError(error)
 
   if (!cashDrawerOpen && !busy && !closingToLoginRef.current) return null
 
   return (
     <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-4 py-10 sm:items-center">
-      <Card className="w-full max-w-lg rounded-2xl border-border bg-card py-0 shadow-[var(--app-shadow)]">
-        <CardContent className="space-y-6 p-8 sm:p-10">
+      <Card className="w-full max-w-lg min-w-0 overflow-hidden rounded-2xl border-border bg-card py-0 shadow-[var(--app-shadow)]">
+        <CardContent className="min-w-0 space-y-6 p-8 sm:p-10">
           <p className="text-xs font-semibold tracking-wide text-primary uppercase">
             {t('closeCashDrawer.eyebrow')}
           </p>
@@ -151,7 +260,7 @@ export default function CloseCashDrawerPage() {
             <h1 className="text-2xl font-bold text-foreground sm:text-[1.75rem]">
               {t('closeCashDrawer.title')}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-sm break-words text-muted-foreground">
               {t('closeCashDrawer.subtitle')}
               {sessionId ? (
                 <>
@@ -162,7 +271,7 @@ export default function CloseCashDrawerPage() {
             </p>
           </div>
 
-          <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-4 text-sm">
+          <div className="min-w-0 space-y-2 rounded-xl border border-border bg-muted/40 p-4 text-sm">
             {isExpectedLoading && !expected ? (
               <p className="text-muted-foreground">
                 {t('closeCashDrawer.loadingExpected')}
@@ -181,15 +290,17 @@ export default function CloseCashDrawerPage() {
                   label={t('closeCashDrawer.cashRefunds')}
                   value={expected?.refundOut}
                 />
-                <div className="flex items-center justify-between border-t border-border pt-2 font-semibold">
-                  <span>{t('closeCashDrawer.expectedInDrawer')}</span>
-                  <span>{formatMoney(expectedCash)}</span>
+                <div className="flex items-center justify-between gap-3 border-t border-border pt-2 font-semibold">
+                  <span className="shrink-0">{t('closeCashDrawer.expectedInDrawer')}</span>
+                  <span className="min-w-0 truncate tabular-nums">
+                    {formatMoney(expectedCash)}
+                  </span>
                 </div>
               </>
             )}
           </div>
 
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <Label htmlFor="counted-cash" className="font-semibold">
                 {t('closeCashDrawer.countedCashLabel', { currency: currencyLabel() })}
@@ -198,7 +309,8 @@ export default function CloseCashDrawerPage() {
                 <button
                   type="button"
                   onClick={fillExact}
-                  className="cursor-pointer text-xs font-semibold text-primary hover:underline"
+                  disabled={busy || isClosing}
+                  className="cursor-pointer text-xs font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t('closeCashDrawer.exactAmount')}
                 </button>
@@ -208,26 +320,29 @@ export default function CloseCashDrawerPage() {
               id="counted-cash"
               type="text"
               inputMode="decimal"
+              autoComplete="off"
               value={countedCash}
-              onChange={(e) => setCountedCash(e.target.value)}
-              className="h-11"
+              onChange={handleCountedChange}
+              onBlur={handleCountedBlur}
+              className="h-11 w-full min-w-0 truncate tabular-nums"
               placeholder={t('closeCashDrawer.countedPlaceholder')}
+              aria-invalid={error ? true : undefined}
             />
           </div>
 
           {variance !== null ? (
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="shrink-0 text-muted-foreground">
                 {t('closeCashDrawer.variance')}
               </span>
               <strong
-                className={
+                className={`min-w-0 truncate tabular-nums ${
                   variance === 0
                     ? 'text-foreground'
                     : variance > 0
                       ? 'text-emerald-700'
                       : 'text-destructive'
-                }
+                }`}
               >
                 {formatMoney(variance)}
               </strong>
@@ -235,29 +350,33 @@ export default function CloseCashDrawerPage() {
           ) : null}
 
           {needsRemarks ? (
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <Label htmlFor="variance-remarks" className="font-semibold">
                 {t('closeCashDrawer.remarksRequired')}
               </Label>
               <Input
                 id="variance-remarks"
+                autoComplete="off"
                 value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                className="h-11"
+                onChange={handleRemarksChange}
+                className="h-11 w-full min-w-0"
                 placeholder={t('closeCashDrawer.remarksPlaceholder')}
               />
+              <p className="text-end text-xs text-muted-foreground tabular-nums">
+                {remarks.length}/{MAX_REMARKS_LENGTH}
+              </p>
             </div>
           ) : null}
 
           {needsManagerPassword ? (
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2">
               <Label htmlFor="manager-password" className="font-semibold">
                 {t('closeCashDrawer.managerPasswordRequired')}
               </Label>
               <PasswordInput
                 id="manager-password"
                 value={managerPassword}
-                onChange={(e) => setManagerPassword(e.target.value)}
+                onChange={handleManagerPasswordChange}
                 className="h-11"
                 placeholder={t('closeCashDrawer.managerPasswordPlaceholder')}
                 autoComplete="current-password"
@@ -270,7 +389,11 @@ export default function CloseCashDrawerPage() {
             </div>
           ) : null}
 
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
+          {error ? (
+            <p role="alert" className="text-sm break-words text-destructive">
+              {error}
+            </p>
+          ) : null}
 
           {noDrawerOpen ? (
             <div className="flex flex-col gap-3 sm:flex-row">
@@ -329,9 +452,9 @@ export default function CloseCashDrawerPage() {
 
 function BreakdownRow({ label, value }) {
   return (
-    <div className="flex items-center justify-between text-muted-foreground">
-      <span>{label}</span>
-      <span className="font-medium text-foreground">
+    <div className="flex items-center justify-between gap-3 text-muted-foreground">
+      <span className="shrink-0">{label}</span>
+      <span className="min-w-0 truncate font-medium text-foreground tabular-nums">
         {formatMoney(Number(value) || 0)}
       </span>
     </div>
