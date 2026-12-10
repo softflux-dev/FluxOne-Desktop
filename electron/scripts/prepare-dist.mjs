@@ -63,11 +63,16 @@ function buildSchemaOnlySnapshot() {
   const db = new Database(schemaDbPath, { readonly: true })
   const employees = db.prepare('SELECT COUNT(*) AS n FROM employees').get()?.n ?? 0
   const products = db.prepare('SELECT COUNT(*) AS n FROM products').get()?.n ?? 0
+  const invoices = db.prepare('SELECT COUNT(*) AS n FROM invoices').get().n
+  const invoiceCounter = db.prepare("SELECT last_value AS value FROM id_counters WHERE name = 'invoice'").get()?.value
   db.close()
   if (employees > 0 || products > 0) {
     throw new Error(
       `Packaging DB not clean (employees=${employees}, products=${products}). Expected empty schema.`,
     )
+  }
+  if (invoices !== 0 || invoiceCounter !== 0) {
+    throw new Error('Packaging DB must contain no invoices and have an invoice counter of zero.')
   }
   console.log('[prepare-dist] schema-only packaging DB OK (0 employees, 0 products)')
 }

@@ -36,8 +36,7 @@ function mapFailedEvents(raw) {
   return raw.map((row) => ({
     clientEventId: row.clientEventId || row.client_event_id || '',
     eventType: row.eventType || row.event_type || 'unknown',
-    invoiceId: row.invoiceId || row.invoice_id || null,
-    saleNumber: row.saleNumber || row.sale_number || row.invoiceId || null,
+    saleNumber: row.saleNumber ?? null,
     retryCount: Number(row.retryCount ?? row.retry_count ?? row.attempts) || 0,
     lastError: row.lastError || row.last_error || 'Unknown error',
     lastErrorCode: row.lastErrorCode || row.last_error_code || null,

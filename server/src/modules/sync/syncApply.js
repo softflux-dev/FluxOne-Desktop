@@ -18,6 +18,7 @@ import {
   splitCloudCategories,
 } from './mappers.js';
 import { isBcryptPasswordHash } from '../../shared/utils/passwordHash.js';
+import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
 
 export function runApplyTransaction(fn) {
   return connectDb().transaction(fn)();
@@ -767,14 +768,7 @@ function num(value, fallback = 0) {
 function readOutboxInvoiceKey(payloadText) {
   try {
     const payload = typeof payloadText === 'string' ? JSON.parse(payloadText) : payloadText;
-    return (
-      payload?.invoiceId ??
-      payload?.saleNumber ??
-      payload?.sale_number ??
-      payload?.cloudSaleId ??
-      payload?.cloud_sale_id ??
-      null
-    );
+    return payload?.saleNumber ?? null;
   } catch {
     return null;
   }
@@ -879,8 +873,7 @@ function resolveOriginalInvoiceId(db, originalSaleNumber) {
   return row?.id ?? null;
 }
 
-function upsertInvoiceFromCloud(db, sale) {
-  const saleNumber = sale.saleNumber ?? sale.invoiceId ?? sale.sale_number ?? null;
+function upsertInvoiceFromCloud(db, sale, saleNumber) {
   const saleId = sale.saleId ?? sale.sale_id ?? null;
   if (!saleNumber) return false;
 
@@ -908,7 +901,7 @@ function upsertInvoiceFromCloud(db, sale) {
   // Prefer null when original invoice is not restored yet (avoids FK on out-of-order sales)
   const originalInvoiceId = resolveOriginalInvoiceId(
     db,
-    sale.originalSaleNumber ?? sale.original_sale_number ?? null
+    sale.originalSaleNumber
   );
 
   db.prepare(
@@ -1029,16 +1022,24 @@ export function applyCloudSales(rows = []) {
   runApplyTransaction(() => {
     const db = connectDb();
     const pendingKeys = collectPendingOutboxInvoiceKeys(db);
+    const observeSequence = db.prepare(`
+      UPDATE id_counters SET last_value = MAX(last_value, ?) WHERE name = 'invoice'
+    `);
 
     for (const sale of ordered) {
-      const saleNumber = sale?.saleNumber ?? sale?.invoiceId ?? sale?.sale_number ?? null;
+      const saleNumber = sale?.saleNumber;
       const saleId = sale?.saleId ?? sale?.sale_id ?? null;
-      if (!saleNumber) {
+      if (!isInvoiceUid(saleNumber) || (sale.originalSaleNumber != null && !isInvoiceUid(sale.originalSaleNumber))) {
         stats.skippedInvalid += 1;
         continue;
       }
+      observeSequence.run(Number(saleNumber.slice(-5)));
 
       const local = findLocalInvoice(db, saleNumber, saleId);
+      if (local && (local.id !== saleNumber || (saleId && local.cloudSaleId && saleId !== local.cloudSaleId))) {
+        stats.skippedInvalid += 1;
+        continue;
+      }
       const pendingHit =
         pendingKeys.has(String(saleNumber)) ||
         (saleId && pendingKeys.has(String(saleId))) ||
@@ -1050,47 +1051,15 @@ export function applyCloudSales(rows = []) {
         continue;
       }
 
-      if (upsertInvoiceFromCloud(db, sale)) {
+      if (upsertInvoiceFromCloud(db, sale, saleNumber)) {
         stats.applied += 1;
       } else {
         stats.skippedInvalid += 1;
       }
     }
-
-    bumpInvoiceIdCounter(db);
   });
 
   return stats;
-}
-
-/** Keep local INV-* sequence above any restored cloud sale numbers. */
-function bumpInvoiceIdCounter(db) {
-  const maxFromInvoices =
-    db
-      .prepare(
-        `
-      SELECT COALESCE(MAX(CAST(substr(id, 5) AS INTEGER)), 999) AS maxN
-      FROM invoices
-      WHERE id GLOB 'INV-[0-9]*'
-    `
-      )
-      .get()?.maxN ?? 999;
-
-  const counterRow = db
-    .prepare(`SELECT last_value AS lastValue FROM id_counters WHERE name = 'invoice'`)
-    .get();
-  const floor = Math.max(Number(counterRow?.lastValue) || 999, Number(maxFromInvoices) || 999);
-
-  db.prepare(
-    `
-    INSERT INTO id_counters (name, last_value) VALUES ('invoice', @floor)
-    ON CONFLICT(name) DO UPDATE SET
-      last_value = CASE
-        WHEN @floor > id_counters.last_value THEN @floor
-        ELSE id_counters.last_value
-      END
-  `
-  ).run({ floor });
 }
 
 export function markBootstrapDone() {

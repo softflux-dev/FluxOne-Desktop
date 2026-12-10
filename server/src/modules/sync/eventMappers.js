@@ -1,4 +1,15 @@
 import { isUuid } from './syncErrorCodes.js';
+import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
+
+function invoiceReference(invoice) {
+  if (!isInvoiceUid(invoice.id)) throw new Error('A canonical invoice UID is required.');
+  const original = invoice.originalInvoiceId;
+  if (original != null && !isInvoiceUid(original)) throw new Error('A canonical original invoice UID is required.');
+  return {
+    saleNumber: invoice.id,
+    ...(original && original !== invoice.id ? { originalInvoiceId: original } : {}),
+  };
+}
 
 function resolveCounterCode(counter, invoice) {
   return counter?.code ?? counter?.counterCode ?? invoice?.counterCode ?? null;
@@ -70,8 +81,7 @@ export function mapInvoiceToSaleEvent(invoice, items, employee, counter = null, 
   const lines = mapSaleLines(items, { isExchange: exchange });
 
   const payload = {
-    saleNumber: invoice.id,
-    invoiceId: invoice.id,
+    ...invoiceReference(invoice),
     type: invoice.type,
     lines,
     // Keep items[] alias for older cloud builds during rollout.
@@ -116,7 +126,7 @@ export function mapInvoiceToSaleEvent(invoice, items, employee, counter = null, 
 
 /**
  * Canonical refund push payload.
- * saleNumber/invoiceId REQUIRED. status must be refunded|partial_refund
+ * saleNumber is required. status must be refunded|partial_refund
  * unless reason contains exchange / exchange_given.
  */
 export function mapRefundEvent({
@@ -139,10 +149,7 @@ export function mapRefundEvent({
   const lines = mapSaleLines(returnedItems);
 
   const payload = {
-    saleNumber: invoice.id,
-    invoiceId: invoice.id,
-    originalInvoiceId: invoice.originalInvoiceId ?? invoice.id,
-    originalSaleNumber: invoice.originalInvoiceId ?? invoice.id,
+    ...invoiceReference(invoice),
     lines,
     items: lines,
     refundAmount,

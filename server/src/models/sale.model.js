@@ -6,6 +6,7 @@ import { connectDb } from '../config/database.js';
 import { priceBreakdown } from '../lib/priceMath.js';
 import { ERROR_CODE } from '../config/constants.js';
 import { getProductTaxes as catalogGetProductTaxes } from './catalog.model.js';
+import { formatInvoiceUid, MAX_INVOICE_SEQUENCE } from '../shared/utils/invoiceUid.js';
 
 const TAB_FIELDS = `
   id,
@@ -356,32 +357,17 @@ export function computeTotals(items) {
 }
 
 export function nextInvoiceId() {
-  const db = connectDb();
-  const maxFromInvoices =
-    db
-      .prepare(
-        `
-      SELECT COALESCE(MAX(CAST(substr(id, 5) AS INTEGER)), 999) AS maxN
-      FROM invoices
-      WHERE id GLOB 'INV-[0-9]*'
-    `
-      )
-      .get()?.maxN ?? 999;
-
-  const counterRow = db
-    .prepare(`SELECT last_value AS lastValue FROM id_counters WHERE name = 'invoice'`)
-    .get();
-  const floor = Math.max(Number(counterRow?.lastValue) || 999, Number(maxFromInvoices) || 999);
-  const next = floor + 1;
-
-  db.prepare(
-    `
-    INSERT INTO id_counters (name, last_value) VALUES ('invoice', @next)
-    ON CONFLICT(name) DO UPDATE SET last_value = @next
-  `
-  ).run({ next });
-
-  return `INV-${next}`;
+  const counter = connectDb().prepare(`
+    UPDATE id_counters SET last_value = last_value + 1
+    WHERE name = 'invoice' AND last_value >= 0 AND last_value < ?
+    RETURNING last_value AS sequence
+  `).get(MAX_INVOICE_SEQUENCE);
+  if (!counter) {
+    const err = new Error('Invoice UID counter is missing or exhausted.');
+    err.statusCode = 409;
+    throw err;
+  }
+  return formatInvoiceUid(counter.sequence);
 }
 
 export function assertAndDecrementStock(productId, qty) {

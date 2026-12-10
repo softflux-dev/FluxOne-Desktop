@@ -49,14 +49,13 @@ export function queueSaleEvent({
   employee,
   counter = null,
   extra = {},
-  clientEventSuffix = 'sale',
 }) {
   const payload = mapInvoiceToSaleEvent(invoice, items, employee, counter, {
     taxes,
     ...extra,
   });
   syncOutboxModel.insertOutboxEvent({
-    clientEventId: buildClientEventId(invoice.id, clientEventSuffix),
+    clientEventId: randomUUID(),
     eventType: 'sale',
     payload,
     deviceId: resolveDeviceId(),
@@ -70,7 +69,6 @@ export function queueRefundEvent({
   employee,
   counter = null,
   extra = {},
-  clientEventSuffix = 'refund',
 }) {
   const payload = mapRefundEvent({
     invoice,
@@ -81,7 +79,7 @@ export function queueRefundEvent({
     extra,
   });
   syncOutboxModel.insertOutboxEvent({
-    clientEventId: buildClientEventId(invoice.id, clientEventSuffix),
+    clientEventId: randomUUID(),
     eventType: 'refund',
     payload,
     deviceId: resolveDeviceId(),
@@ -189,7 +187,6 @@ export function queueExchangeEvents({
       refundAmount: exchangedCredit,
       employee,
       counter,
-      clientEventSuffix: 'exchange-refund',
       extra: { reason: 'exchange_given' },
     });
   }
@@ -208,7 +205,6 @@ export function queueExchangeEvents({
       taxes,
       employee,
       counter,
-      clientEventSuffix: 'exchange-sale',
       extra: {
         exchange: true,
         exchangedCredit,

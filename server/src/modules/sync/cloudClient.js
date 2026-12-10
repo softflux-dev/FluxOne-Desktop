@@ -1,4 +1,6 @@
 import * as syncMetaModel from '../../models/syncMeta.model.js';
+import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
+import { isUuid } from './syncErrorCodes.js';
 import {
   CloudError,
   CLOUD_ERROR_TYPE,
@@ -345,6 +347,23 @@ export async function getSalesPage({ branchId, page = 1, limit = 100 } = {}) {
 export async function pushEvents(events = []) {
   if (!Array.isArray(events) || events.length === 0) {
     return { accepted: [], rejected: [] };
+  }
+
+  for (const event of events) {
+    if (event.eventType !== 'sale' && event.eventType !== 'refund') continue;
+    const body = event.payload;
+    const hasInvoiceAlias = ['id', 'invoiceId', 'invoice_id', 'sale_number', 'saleId', 'sale_id',
+      'localSaleId', 'displayId', 'display_id', 'originalSaleNumber', 'original_sale_number', 'original_invoice_id']
+      .some((key) => Object.hasOwn(body ?? {}, key));
+    const validOriginal = body?.originalInvoiceId == null ||
+      (isInvoiceUid(body.originalInvoiceId) && body.originalInvoiceId !== body.saleNumber);
+    const opaqueEventId = isUuid(event.clientEventId) || /^pos-event-[a-f0-9]{64}$/.test(event.clientEventId);
+    if (!isInvoiceUid(body?.saleNumber) || hasInvoiceAlias || !validOriginal || !opaqueEventId) {
+      throw new CloudError('Invoice sync requires one canonical saleNumber and an opaque event key.', {
+        type: CLOUD_ERROR_TYPE.CONFIG,
+        code: 'INVALID_INVOICE_UID',
+      });
+    }
   }
 
   const meta = syncMetaModel.getSyncMeta();

@@ -224,7 +224,7 @@ function buildRejectionContext(row) {
     const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
     const lines = payload?.lines ?? payload?.items ?? [];
     return {
-      saleNumber: payload?.saleNumber ?? payload?.invoiceId ?? null,
+      saleNumber: payload?.saleNumber ?? null,
       lineCount: Array.isArray(lines) ? lines.length : 0,
       productIds: Array.isArray(lines)
         ? lines.map((l) => l.productId ?? l.product_id).filter(Boolean)
@@ -364,7 +364,7 @@ export async function pushOutbox(batchSize = SYNC_PUSH_MAX_EVENTS, { requeue = t
 function readInvoiceIdFromPayload(payloadText) {
   try {
     const payload = typeof payloadText === 'string' ? JSON.parse(payloadText) : payloadText;
-    return payload?.invoiceId ?? payload?.saleNumber ?? payload?.sale_number ?? null;
+    return payload?.saleNumber ?? null;
   } catch {
     return null;
   }
