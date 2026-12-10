@@ -5,8 +5,8 @@
     "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1810,
-    "projectFiles": 600,
+    "files": 1811,
+    "projectFiles": 601,
     "counts": {
       "git-metadata": 1210,
       "text": 31,
@@ -16,7 +16,7 @@
       "lockfile": 4,
       "asset": 3,
       "sqlite-artifact": 16,
-      "sql": 19,
+      "sql": 20,
       "workspace-index": 1
     },
     "excluded": [
@@ -69,7 +69,8 @@
         "server/src/routes/index.js",
         "server/src/config/database.js",
         "server/src/database/migrate.js",
-        "server/src/database/migrations/018_store_profile_logo.sql"
+        "server/src/database/migrations/018_store_profile_logo.sql",
+        "server/src/database/migrations/019_product_display_id.sql"
       ]
     },
     {
@@ -3135,7 +3136,7 @@
       "path": "server/src/database/migrations",
       "parent": "server/src/database",
       "directories": 0,
-      "files": 18
+      "files": 19
     },
     {
       "path": "server/src/lib",
@@ -27029,6 +27030,21 @@
         {
           "operation": "ALTER TABLE",
           "name": "store_profile",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "path": "server/src/database/migrations/019_product_display_id.sql",
+      "area": "server",
+      "bytes": 321,
+      "tracked": true,
+      "kind": "sql",
+      "lines": 5,
+      "schemaObjects": [
+        {
+          "operation": "ALTER TABLE",
+          "name": "products",
           "line": 2
         }
       ]
