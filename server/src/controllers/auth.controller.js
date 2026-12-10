@@ -53,7 +53,7 @@ export function login(req, res) {
     if (syncMetaModel.isBranchBlocked()) {
       return error(
         res,
-        'This branch is blocked. Offline login is disabled until the branch is reopened on cloud.',
+        'This company or branch is blocked. Sign-in is disabled until it is reopened on cloud.',
         403,
         'BRANCH_BLOCKED'
       );
