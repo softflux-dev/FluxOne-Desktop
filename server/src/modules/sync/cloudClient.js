@@ -176,6 +176,10 @@ async function authorizedRequest(path, options = {}) {
       },
     });
   } catch (error) {
+    // Company blocked by the Super Admin: lock the POS the moment any cloud call says so (incl. after being offline).
+    if (error instanceof CloudError && error.status === 403 && error.code === 'TENANT_BLOCKED') {
+      syncMetaModel.updateSyncMeta({ branchStatus: 'blocked' });
+    }
     // Cloud session dead — wipe cloud tokens only. Never touch local till auth.
     if (error instanceof CloudError && error.status === 401) {
       syncMetaModel.clearCloudTokens();

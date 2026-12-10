@@ -18,6 +18,8 @@ function applyEvent(name, rawData) {
     /* ignore malformed payload */
   }
   if (Number(data.windowSeconds) > 0) defaultWindowSeconds = Number(data.windowSeconds);
+  if (name === 'tenant-blocked') return syncMetaModel.updateSyncMeta({ branchStatus: 'blocked' });
+  if (name === 'tenant-unblocked') return syncMetaModel.updateSyncMeta({ branchStatus: 'open' });
   if (name !== 'sync-required') return;
   // keep the earliest signal so repeated changes do not extend the cashier's window
   if (!signal) {
@@ -35,6 +37,11 @@ async function connectOnce() {
     throw new Error('not linked');
   }
   const response = await cloudClient.openStream('/sync/stream', { branchId: meta.branchId });
+  if (response.status === 403) {
+    const body = await response.json().catch(() => ({}));
+    // Company blocked while this POS was offline: lock as soon as it reconnects.
+    if (body?.code === 'TENANT_BLOCKED') syncMetaModel.updateSyncMeta({ branchStatus: 'blocked' });
+  }
   if (!response.ok || !response.body) throw new Error(`stream ${response.status}`);
 
   const reader = response.body.getReader();
