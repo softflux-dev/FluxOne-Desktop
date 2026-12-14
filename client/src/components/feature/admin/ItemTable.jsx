@@ -199,7 +199,7 @@ export default function ItemTable({ products, onOpen, onView, onViewBundle }) {
             return (
               <TableRow key={p.id}>
                 <TableCell>
-                  <strong>{p.sku}</strong>
+                  <strong>{p.displayId || '—'}</strong>
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2.5">

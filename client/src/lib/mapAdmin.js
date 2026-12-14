@@ -80,6 +80,7 @@ export function mapAdminProduct(product) {
   if (!base) return null
   return {
     ...base,
+    displayId: product.displayId ?? product.display_id ?? null,
     category: product.categoryName || product.categoryId || '',
     subCategory: product.subcategoryName || '',
     categoryId: product.categoryId,

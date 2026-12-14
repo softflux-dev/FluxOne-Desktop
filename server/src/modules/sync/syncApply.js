@@ -395,16 +395,17 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
   const stmt = db.prepare(
     `
     INSERT INTO products (
-      id, sku, barcode, name, category_id, subcategory_id,
+      id, sku, display_id, barcode, name, category_id, subcategory_id,
       price, discount, offer_id, stock, is_popular, image_url, is_active,
       product_type, parent_id, variant_label, variant_options, bundle_items
     ) VALUES (
-      @id, @sku, @barcode, @name, @categoryId, @subcategoryId,
+      @id, @sku, @displayId, @barcode, @name, @categoryId, @subcategoryId,
       @price, @discount, @offerId, @stock, @isPopular, @imageUrl, @isActive,
       @productType, @parentId, @variantLabel, @variantOptions, @bundleItems
     )
     ON CONFLICT(id) DO UPDATE SET
       sku = excluded.sku,
+      display_id = COALESCE(excluded.display_id, products.display_id),
       barcode = excluded.barcode,
       name = excluded.name,
       category_id = excluded.category_id,
@@ -472,6 +473,7 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
     stmt.run({
       id: row.id,
       sku: row.sku,
+      displayId: row.displayId,
       barcode: row.barcode,
       name: row.name,
       categoryId: row.categoryId,

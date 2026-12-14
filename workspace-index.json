@@ -5,8 +5,8 @@
     "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1811,
-    "projectFiles": 601,
+    "files": 1812,
+    "projectFiles": 602,
     "counts": {
       "git-metadata": 1210,
       "text": 31,
@@ -16,7 +16,7 @@
       "lockfile": 4,
       "asset": 3,
       "sqlite-artifact": 10,
-      "sql": 22,
+      "sql": 23,
       "workspace-index": 1
     },
     "excluded": [
@@ -152,6 +152,7 @@
         "client/src/layouts/AdminLayout.jsx",
         "client/src/pages/admin/ActivityLogsPage.jsx",
         "client/src/pages/admin/ItemsRatePage.jsx",
+        "client/src/components/feature/admin/ItemTable.jsx",
         "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/admin/InvoiceDetailsPage.jsx",
         "server/src/routes/admin.routes.js",
@@ -161,7 +162,8 @@
         "client/src/i18n/locales/en/translation.json",
         "client/src/i18n/locales/ur/translation.json",
         "server/src/database/migrations/022_cashier_management.sql",
-        "server/src/database/migrations/023_branch_staff_roster.sql"
+        "server/src/database/migrations/023_branch_staff_roster.sql",
+        "server/src/database/migrations/024_product_display_id.sql"
       ]
     }
   ],
@@ -3133,7 +3135,7 @@
       "path": "server/src/database/migrations",
       "parent": "server/src/database",
       "directories": 0,
-      "files": 22
+      "files": 23
     },
     {
       "path": "server/src/lib",
@@ -27194,6 +27196,21 @@
         {
           "operation": "CREATE TABLE",
           "name": "branch_staff_roster",
+          "line": 1
+        }
+      ]
+    },
+    {
+      "path": "server/src/database/migrations/024_product_display_id.sql",
+      "area": "server",
+      "kind": "sql",
+      "bytes": 219,
+      "tracked": false,
+      "lines": 4,
+      "schemaObjects": [
+        {
+          "operation": "ALTER TABLE",
+          "name": "products",
           "line": 1
         }
       ]

@@ -5,7 +5,7 @@ import { connectDb } from '../config/database.js';
 import { resolveBundleItems } from '../shared/utils/bundleItems.js';
 
 const PRODUCT_DETAIL_FIELDS = `
-  p.id, p.sku, p.barcode, p.name, p.image_url AS imageUrl,
+  p.id, p.sku, p.display_id AS displayId, p.barcode, p.name, p.image_url AS imageUrl,
   p.category_id AS categoryId, p.subcategory_id AS subcategoryId,
   p.price, p.discount, p.offer_id AS offerId,
   o.name AS offerName, o.percent AS offerPercent,
@@ -223,14 +223,14 @@ export function listProducts({ categoryId, subcategoryId, q, page, pageSize }) {
   if (q) {
     where.push(
       `(
-        p.id LIKE @q OR p.sku LIKE @q OR p.name LIKE @q
+        p.id LIKE @q OR p.sku LIKE @q OR p.display_id LIKE @q OR p.name LIKE @q
         OR IFNULL(p.barcode, '') LIKE @q
         OR EXISTS (
           SELECT 1
           FROM products child
           WHERE child.parent_id = p.id AND child.is_active = 1
             AND (
-              child.id LIKE @q OR child.sku LIKE @q OR child.name LIKE @q
+              child.id LIKE @q OR child.sku LIKE @q OR child.display_id LIKE @q OR child.name LIKE @q
               OR IFNULL(child.barcode, '') LIKE @q
               OR IFNULL(child.variant_label, '') LIKE @q
               OR IFNULL(child.variant_options, '') LIKE @q
@@ -250,7 +250,7 @@ export function listProducts({ categoryId, subcategoryId, q, page, pageSize }) {
   const items = db
     .prepare(
       `
-      SELECT p.id, p.sku, p.barcode, p.name, p.image_url AS imageUrl,
+      SELECT p.id, p.sku, p.display_id AS displayId, p.barcode, p.name, p.image_url AS imageUrl,
              p.price, p.discount, p.stock,
              p.offer_id AS offerId, o.name AS offerName, o.percent AS offerPercent,
              p.category_id AS categoryId, p.subcategory_id AS subcategoryId,

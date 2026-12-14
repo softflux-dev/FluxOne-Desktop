@@ -267,6 +267,7 @@ export function mapCloudProductRow(
   return {
     id: product.id,
     sku: product.itemCode ?? product.item_code ?? product.sku ?? product.id,
+    displayId: (product.display_id ?? product.displayId)?.trim() || null,
     barcode: product.barcode ?? null,
     name: product.name,
     categoryId,
