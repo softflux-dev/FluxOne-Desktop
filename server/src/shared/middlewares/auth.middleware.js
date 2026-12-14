@@ -26,13 +26,15 @@ export function requireAuth(req, res, next) {
     const session = authModel.findActiveSessionById(payload.sid);
     if (!session) return error(res, 'Unauthorized', 401);
     if (session.tokenHash !== hashToken(token)) return error(res, 'Unauthorized', 401);
+    const employee = authModel.findEmployeeById(session.employeeId);
+    if (!employee?.isActive) return error(res, 'Unauthorized', 401);
     // This login session completed Sync (POST /api/sync) — not device bootstrap alone
     const syncOk = session.syncOk === 1;
     req.auth = {
       sessionId: session.id,
       employeeId: session.employeeId,
-      role: payload.role,
-      userId: payload.userId,
+      role: employee.role,
+      userId: employee.userId,
       syncOk,
       isLocked: session.isLocked === 1,
       expiresAt: session.expiresAt,

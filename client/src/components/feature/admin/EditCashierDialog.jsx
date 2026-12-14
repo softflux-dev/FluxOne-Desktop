@@ -27,7 +27,6 @@ export default function EditCashierDialog({
   const [form, setForm] = useState({
     name: '',
     userId: '',
-    isActive: true,
   })
   const [error, setError] = useState('')
 
@@ -36,7 +35,6 @@ export default function EditCashierDialog({
     setForm({
       name: cashier.name || '',
       userId: cashier.userId || '',
-      isActive: cashier.isActive !== false,
     })
     setError('')
   }, [open, cashier])
@@ -56,7 +54,6 @@ export default function EditCashierDialog({
     const result = await onSave?.({
       name,
       userId,
-      isActive: form.isActive,
     })
     if (result && !result.success) {
       setError(result.error || t('cashiers.failedUpdate'))
@@ -103,18 +100,6 @@ export default function EditCashierDialog({
               disabled={!cashier || saving}
             />
           </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 accent-[var(--brand)]"
-              checked={form.isActive}
-              disabled={!cashier || saving}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, isActive: e.target.checked }))
-              }
-            />
-            {t('cashiers.active')}
-          </label>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
         </div>
 

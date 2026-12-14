@@ -10,7 +10,7 @@ const EMPLOYEE_FIELDS = `
   password_hash AS passwordHash,
   pin_hash AS pinHash,
   picture_url AS pictureUrl,
-  is_active AS isActive,
+  (is_active = 1 AND local_blocked = 0) AS isActive,
   offline_until AS offlineUntil
 `;
 

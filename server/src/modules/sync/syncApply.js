@@ -109,7 +109,15 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
     }
     counts.users = applyUsers(db, snapshot.users, {
       usersProvided: snapshot.usersProvided,
+      branchId: snapshot.branch?.id ?? syncMetaModel.getSyncMeta()?.branchId,
     });
+    if (data.branchStaffRoster) {
+      const { branchId, staff } = data.branchStaffRoster;
+      db.prepare(`
+        INSERT INTO branch_staff_roster (branch_id, staff_json) VALUES (?, ?)
+        ON CONFLICT(branch_id) DO UPDATE SET staff_json = excluded.staff_json
+      `).run(branchId, JSON.stringify(staff));
+    }
     const categoryCounts = applyCategories(db, snapshot.categories);
     counts.categories = categoryCounts.categories;
     counts.subcategories = categoryCounts.subcategories;
@@ -182,13 +190,13 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
   return counts;
 }
 
-function applyUsers(db, users = [], { usersProvided = false } = {}) {
+function applyUsers(db, users = [], { usersProvided = false, branchId } = {}) {
   const stmt = db.prepare(
     `
     INSERT INTO employees (
-      id, user_id, name, role, email, password_hash, picture_url, is_active, branch_name
+      id, user_id, name, role, email, password_hash, picture_url, is_active, branch_name, branch_id, cashier_profile
     ) VALUES (
-      @id, @userId, @name, @role, @email, @passwordHash, @pictureUrl, @isActive, @branchName
+      @id, @userId, @name, @role, @email, @passwordHash, @pictureUrl, @isActive, @branchName, @branchId, COALESCE(@profile, '{}')
     )
     ON CONFLICT(id) DO UPDATE SET
       user_id = excluded.user_id,
@@ -200,9 +208,11 @@ function applyUsers(db, users = [], { usersProvided = false } = {}) {
         THEN excluded.password_hash
         ELSE employees.password_hash
       END,
-      picture_url = excluded.picture_url,
+      picture_url = COALESCE(excluded.picture_url, employees.picture_url),
       is_active = excluded.is_active,
       branch_name = COALESCE(excluded.branch_name, employees.branch_name),
+      branch_id = COALESCE(excluded.branch_id, employees.branch_id),
+      cashier_profile = COALESCE(@profile, employees.cashier_profile),
       updated_at = datetime('now')
   `
   );
@@ -212,6 +222,7 @@ function applyUsers(db, users = [], { usersProvided = false } = {}) {
   for (const user of users) {
     const row = mapCloudUserToEmployee(user);
     if (!row) continue;
+    if (branchId && row.branchId && row.branchId !== branchId) continue;
     keepActiveIds.push(row.id);
 
     const incomingHash = isBcryptPasswordHash(row.passwordHash)
@@ -232,18 +243,20 @@ function applyUsers(db, users = [], { usersProvided = false } = {}) {
       passwordHash: incomingHash ?? existingHash ?? existing?.passwordHash ?? '',
       pictureUrl: row.pictureUrl ?? null,
       branchName: row.branchName ?? null,
+      branchId: row.branchId ?? branchId ?? null,
+      profile: row.role === 'cashier' && user.cashierProfile ? JSON.stringify(user.cashierProfile) : null,
     });
     count += 1;
   }
 
   if (usersProvided) {
-    deactivateMissingSyncedEmployees(db, keepActiveIds);
+    deactivateMissingSyncedEmployees(db, keepActiveIds, branchId ?? null);
   }
 
   return count;
 }
 
-function deactivateMissingSyncedEmployees(db, syncedIds = []) {
+function deactivateMissingSyncedEmployees(db, syncedIds, branchId) {
   // Require a non-empty active cloud list so a buggy/partial empty payload
   // cannot wipe every local BM/cashier.
   if (!Array.isArray(syncedIds) || syncedIds.length === 0) {
@@ -256,13 +269,14 @@ function deactivateMissingSyncedEmployees(db, syncedIds = []) {
     UPDATE employees
     SET is_active = 0, updated_at = datetime('now')
     WHERE is_active = 1
+      AND (? IS NULL OR branch_id = ? OR branch_id IS NULL)
       AND role IN ('admin', 'cashier')
       AND id NOT LIKE 'ADM-%'
       AND id NOT LIKE 'CSH-%'
       AND id NOT LIKE 'SUP-%'
       AND id NOT IN (${placeholders})
   `
-  ).run(...syncedIds);
+  ).run(branchId, branchId, ...syncedIds);
 }
 
 function applyCategories(db, categories = []) {

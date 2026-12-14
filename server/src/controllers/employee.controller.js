@@ -13,12 +13,46 @@ import * as authModel from '../models/auth.model.js';
 import * as activityModel from '../models/activity.model.js';
 import * as outboxHooks from '../modules/sync/outboxHooks.js';
 
+function adminBranch(req) {
+  const branchId = employeeModel.findEmployeeById(req.auth.employeeId)?.branchId;
+  if (!branchId) {
+    const err = new Error('Sync this device to load your branch cashier roster.');
+    err.statusCode = 409;
+    throw err;
+  }
+  return branchId;
+}
+
+function cashierRow(employee) {
+  const { employeeId, displayId, contactEmail, hardware, scheduleStart, scheduleEnd,
+    scheduleBreakStart, scheduleBreakEnd, workingDays } = employee.cashierProfile;
+  return { ...publicEmployee(employee), employeeId, displayId, contactEmail, hardware,
+    scheduleStart, scheduleEnd, scheduleBreakStart, scheduleBreakEnd, workingDays };
+}
+
 // GET /api/admin/employees?role=cashier
 export function list(req, res) {
   try {
     const role = req.validatedQuery?.role;
-    const employees = employeeModel.listEmployees(role).map(publicEmployee);
-    return success(res, { employees });
+    const branchId = adminBranch(req);
+    const employees = employeeModel.listEmployees(role, branchId).map(cashierRow);
+    if (role !== ROLES.CASHIER) return success(res, { employees });
+
+    const localById = new Map(employees.map(employee => [employee.id, employee]));
+    const roster = employeeModel.getBranchStaffRoster(branchId)?.map(staff => {
+      const local = staff.role === ROLES.CASHIER ? localById.get(staff.userId) : null;
+      if (!local) return { ...staff, canManage: false };
+      return {
+        ...staff,
+        id: local.id,
+        name: local.name,
+        pictureUrl: local.pictureUrl ?? staff.pictureUrl,
+        userId: local.userId,
+        isActive: staff.isActive && local.isActive,
+        canManage: true,
+      };
+    });
+    return success(res, { employees, roster });
   } catch (err) {
     return error(res, err.message || 'Failed to list employees', err.statusCode || 500, err.code || null);
   }
@@ -27,8 +61,9 @@ export function list(req, res) {
 // GET /api/admin/cashiers/current
 export function currentCashier(req, res) {
   try {
+    const branchId = adminBranch(req);
     const current = employeeModel.getCurrentCashier();
-    if (!current) return error(res, 'No cashier assigned', 404);
+    if (!current || current.branchId !== branchId) return error(res, 'No cashier assigned', 404);
     return success(res, {
       cashier: {
         ...publicEmployee(current),
@@ -45,14 +80,22 @@ export function currentCashier(req, res) {
 // PATCH /api/admin/employees/:id — { name?, userId?, pictureUrl?, isActive? }
 export function update(req, res) {
   try {
+    const branchId = adminBranch(req);
     const employee = employeeModel.findEmployeeById(req.params.id);
-    if (!employee) return error(res, 'Employee not found', 404);
+    if (!employee || employee.branchId !== branchId) return error(res, 'Employee not found', 404);
     if (employee.role !== ROLES.CASHIER) {
       return error(res, 'Only cashier employees can be edited here', 400);
     }
 
-    const updated = employeeModel.updateEmployee(req.params.id, req.body || {});
-    return success(res, { employee: publicEmployee(updated) });
+    if (req.body?.isActive === true && !employee.cloudActive) {
+      return error(res, 'This cashier is inactive in Inventory and must be reactivated there.', 409);
+    }
+    const updated = employeeModel.runTx(() => {
+      const updatedEmployee = employeeModel.updateEmployee(employee.id, req.body || {});
+      if (req.body?.isActive === false) authModel.deleteEmployeeSessions(employee.id);
+      return updatedEmployee;
+    });
+    return success(res, { employee: cashierRow(updated) });
   } catch (err) {
     return error(
       res,
@@ -66,8 +109,9 @@ export function update(req, res) {
 // POST /api/admin/cashiers/assign { employeeId }
 export function assignCashier(req, res) {
   try {
+    const branchId = adminBranch(req);
     const employee = employeeModel.findEmployeeById(req.body.employeeId);
-    if (!employee) return error(res, 'Employee not found', 404);
+    if (!employee || employee.branchId !== branchId) return error(res, 'Employee not found', 404);
     if (employee.role !== ROLES.CASHIER) return error(res, 'Employee is not a cashier', 400);
     if (!employee.isActive) return error(res, 'Employee is inactive', 400);
 
@@ -100,7 +144,7 @@ export function assignCashier(req, res) {
       });
       const title = 'Assigned cashier';
       const body = `Admin assigned ${employee.name} (${employee.id}) as current cashier.`;
-      for (const target of employeeModel.listActiveCashiers()) {
+      for (const target of employeeModel.listActiveCashiers(branchId)) {
         notificationModel.insert({
           id: uuid(),
           employeeId: target.id,

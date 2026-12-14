@@ -71,7 +71,7 @@ export function mapCloudUserToEmployee(user = {}) {
     role: posRole,
     passwordHash,
     pictureUrl: user.pictureUrl ?? user.picture_url ?? null,
-    // ADD THIS LINE:
+    branchId: user.branchId ?? user.branch_id ?? null,
     branchName: user.branchName ?? user.branch_name ?? null,
     isActive:
       user.isActive !== undefined

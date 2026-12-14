@@ -27,6 +27,7 @@ const initialState = {
   categoryMetaItems: [],
   productById: {},
   employees: [],
+  branchStaff: null,
   currentCashier: null,
   store: null,
   storeForm: null,
@@ -142,7 +143,10 @@ export const fetchEmployees = createAsyncThunk(
         method: 'GET',
         params,
       })
-      return { employees: mapEmployees(data?.employees || []) }
+      return {
+        employees: mapEmployees(data?.employees || []),
+        branchStaff: Array.isArray(data?.roster) ? mapEmployees(data.roster) : null,
+      }
     } catch (error) {
       return rejectWithValue(toThunkError(error))
     }
@@ -158,6 +162,7 @@ export const fetchCurrentCashier = createAsyncThunk(
       })
       return { cashier: mapEmployee(data?.cashier) }
     } catch (error) {
+      if (error.status === 404) return { cashier: null }
       return rejectWithValue(toThunkError(error))
     }
   },
@@ -323,6 +328,7 @@ const adminSlice = createSlice({
         state.loadingEmployees = true
       })
       .addCase(fetchEmployees.fulfilled, (state, action) => {
+        state.branchStaff = action.payload.branchStaff
         state.loadingEmployees = false
         state.employees = action.payload.employees
       })
@@ -413,6 +419,7 @@ export const selectAdminLoadingProductChildren = (id) => (state) =>
 export const selectAdminProductChildrenError = (id) => (state) =>
   state.admin.productChildrenError[id] || null
 export const selectAdminEmployees = (state) => state.admin.employees
+export const selectAdminBranchStaff = (state) => state.admin.branchStaff
 export const selectAdminCurrentCashier = (state) => state.admin.currentCashier
 export const selectAdminStoreForm = (state) => state.admin.storeForm
 export const selectAdminStore = (state) => state.admin.store

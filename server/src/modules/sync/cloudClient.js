@@ -291,6 +291,20 @@ export async function getBootstrap(branchId) {
   });
 }
 
+export async function getBranchStaffRoster(branchId) {
+  const rows = [];
+  let pageCount = 1;
+  for (let page = 1; page <= pageCount; page += 1) {
+    const data = await authorizedRequest('/branch/staff', {
+      query: { branchId, page, limit: 50 },
+    });
+    if (!Array.isArray(data?.items)) throw new Error('Cloud returned an invalid branch staff roster.');
+    rows.push(...data.items.filter(row => row.branchId === branchId && row.id));
+    pageCount = Number(data.pagination?.pageCount) || 1;
+  }
+  return rows;
+}
+
 export async function getDelta(branchId, since) {
   const resolvedBranchId = branchId || syncMetaModel.getSyncMeta()?.branchId;
   if (!resolvedBranchId) {
