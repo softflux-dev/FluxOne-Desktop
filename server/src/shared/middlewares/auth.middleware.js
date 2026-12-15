@@ -4,6 +4,7 @@ import { error } from '../utils/response.js';
 import { hashToken } from '../utils/tokenHash.js';
 import { AUTH_COOKIE_NAME } from '../utils/authCookie.js';
 import * as authModel from '../../models/auth.model.js';
+import * as syncMetaModel from '../../models/syncMeta.model.js';
 
 // Prefer Authorization Bearer; fall back to HttpOnly cookie
 function readToken(req) {
@@ -17,6 +18,10 @@ export function requireAuth(req, res, next) {
   try {
     const token = readToken(req);
     if (!token) return error(res, 'Unauthorized', 401);
+    // Company/branch blocked on cloud: every signed-in screen stops, online or offline.
+    if (syncMetaModel.isBranchBlocked()) {
+      return error(res, 'This company or branch is blocked. Contact your administrator.', 403, 'BRANCH_BLOCKED');
+    }
     let payload;
     try {
       payload = jwt.verify(token, config.jwtSecret);

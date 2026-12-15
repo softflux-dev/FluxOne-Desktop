@@ -108,7 +108,7 @@ export async function apiRequest(path, options = {}) {
     const err = attachSyncErrorExtras(new Error(parseError(json)), json)
     err.status = res.status
     err.isNetworkError = false
-    if (res.status === 401) {
+    if (res.status === 401 || (res.status === 403 && json?.code === 'BRANCH_BLOCKED')) {
       clearToken()
       const pathName = window.location?.pathname || ''
       if (pathName !== PATHS.login && pathName !== PATHS.splash && pathName !== PATHS.setup) {

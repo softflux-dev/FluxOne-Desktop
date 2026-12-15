@@ -292,6 +292,7 @@ export function mapCloudProductRow(
     productType,
     parentId,
     variantLabel: product.variantLabel ?? product.variant_label ?? null,
+    displayId: product.display_id ?? product.displayId ?? null,
     variantOptions: stringifyJsonArray(
       product.variantOptions ?? product.variant_options ?? []
     ),

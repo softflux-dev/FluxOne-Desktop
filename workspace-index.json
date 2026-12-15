@@ -1,30 +1,30 @@
 {
-  "title": "FluxOne Desktop workspace indexing",
+  "title": "FluxOne Desktop workspace index",
   "repository": {
     "branch": "development",
     "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1812,
-    "projectFiles": 602,
+    "files": 1811,
+    "projectFiles": 601,
     "counts": {
       "git-metadata": 1210,
       "text": 31,
       "build-artifact": 256,
       "local-environment": 2,
-      "code": 272,
+      "code": 268,
       "lockfile": 4,
       "asset": 3,
-      "sqlite-artifact": 10,
-      "sql": 23,
+      "sqlite-artifact": 16,
+      "sql": 20,
       "workspace-index": 1
     },
     "excluded": [
       "Directories named node_modules at any depth"
     ],
     "detail": "Static text and source landmarks. Git internals, live environment files, SQLite data, binaries and generated artifacts are listed at file level. Packaged files with counterparts include a byte comparison. Imports and symbols are extracted from common source syntax, so dynamic references and nested symbols may need a direct source search.",
-    "directories": 449,
-    "projectDirectories": 124
+    "directories": 451,
+    "projectDirectories": 126
   },
   "architecture": [
     {
@@ -69,7 +69,8 @@
         "server/src/routes/index.js",
         "server/src/config/database.js",
         "server/src/database/migrate.js",
-        "server/src/database/migrations/018_store_profile_logo.sql"
+        "server/src/database/migrations/018_store_profile_logo.sql",
+        "server/src/database/migrations/019_product_display_id.sql"
       ]
     },
     {
@@ -108,12 +109,7 @@
         "server/src/controllers/invoice.controller.js",
         "server/src/controllers/return.controller.js",
         "server/src/controllers/exchange.controller.js",
-        "server/src/modules/pos/checkoutExchange.js",
-        "server/src/database/migrations/020_unify_invoice_uids.js",
-        "server/src/shared/utils/invoiceUid.js",
-        "server/src/database/cloud_invoice_uid_cutover.sql",
-        "server/src/database/migrations/021_canonical_invoice_outbox.js",
-        "server/tests/invoice-uid.test.mjs"
+        "server/src/modules/pos/checkoutExchange.js"
       ]
     },
     {
@@ -147,23 +143,17 @@
     },
     {
       "area": "Admin, notifications, and localization",
-      "flow": "Admin routes group activity logs, employee and cashier management, product rates and variants, and store settings. Cloud sync caches the branch staff roster for Cashier Management. Only POS cashiers have local account actions. Notifications serve both roles. Localized UI strings are in the English and Urdu catalogs.",
+      "flow": "Admin routes group activity logs, employee and cashier management, product rates and variants, and store settings. Notifications serve both roles. Localized UI strings are in the English and Urdu catalogs.",
       "paths": [
         "client/src/layouts/AdminLayout.jsx",
         "client/src/pages/admin/ActivityLogsPage.jsx",
         "client/src/pages/admin/ItemsRatePage.jsx",
-        "client/src/components/feature/admin/ItemTable.jsx",
         "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/admin/InvoiceDetailsPage.jsx",
         "server/src/routes/admin.routes.js",
-        "server/src/controllers/employee.controller.js",
-        "server/src/models/employee.model.js",
         "server/src/routes/notification.routes.js",
         "client/src/i18n/locales/en/translation.json",
-        "client/src/i18n/locales/ur/translation.json",
-        "server/src/database/migrations/022_cashier_management.sql",
-        "server/src/database/migrations/023_branch_staff_roster.sql",
-        "server/src/database/migrations/024_product_display_id.sql"
+        "client/src/i18n/locales/ur/translation.json"
       ]
     }
   ],
@@ -510,7 +500,6 @@
     "server/tests/currency-text.test.mjs",
     "server/tests/invoice-actions.test.mjs",
     "server/tests/invoice-list-order.test.mjs",
-    "server/tests/invoice-uid.test.mjs",
     "server/tests/pricing-consistency.test.mjs",
     "server/tests/sale-event-subtotal.test.mjs"
   ],
@@ -2912,8 +2901,14 @@
     {
       "path": "electron/release/win-unpacked/resources/server/data",
       "parent": "electron/release/win-unpacked/resources/server",
-      "directories": 0,
+      "directories": 1,
       "files": 4
+    },
+    {
+      "path": "electron/release/win-unpacked/resources/server/data/staging",
+      "parent": "electron/release/win-unpacked/resources/server/data",
+      "directories": 0,
+      "files": 3
     },
     {
       "path": "electron/release/win-unpacked/resources/server/src",
@@ -3098,8 +3093,14 @@
     {
       "path": "server/data",
       "parent": "server",
-      "directories": 1,
+      "directories": 2,
       "files": 0
+    },
+    {
+      "path": "server/data/production",
+      "parent": "server/data",
+      "directories": 0,
+      "files": 3
     },
     {
       "path": "server/data/staging",
@@ -3129,13 +3130,13 @@
       "path": "server/src/database",
       "parent": "server/src",
       "directories": 1,
-      "files": 5
+      "files": 4
     },
     {
       "path": "server/src/database/migrations",
       "parent": "server/src/database",
       "directories": 0,
-      "files": 23
+      "files": 19
     },
     {
       "path": "server/src/lib",
@@ -3189,7 +3190,7 @@
       "path": "server/src/shared/utils",
       "parent": "server/src/shared",
       "directories": 0,
-      "files": 16
+      "files": 15
     },
     {
       "path": "server/src/validators",
@@ -3207,7 +3208,7 @@
       "path": "server/tests",
       "parent": "server",
       "directories": 0,
-      "files": 6
+      "files": 5
     }
   ],
   "files": [
@@ -9398,7 +9399,7 @@
       "path": "AGENTS.md",
       "area": "workspace",
       "bytes": 587,
-      "tracked": true,
+      "tracked": false,
       "lines": 5,
       "kind": "text",
       "headings": [
@@ -9484,28 +9485,28 @@
       "kind": "build-artifact"
     },
     {
-      "path": "client/dist/assets/html2canvas-DEpuJQof.js",
+      "path": "client/dist/assets/html2canvas-CcoQ8RpP.js",
       "area": "client",
       "bytes": 199493,
       "tracked": false,
       "kind": "build-artifact"
     },
     {
-      "path": "client/dist/assets/index-CVUtzfyW.css",
+      "path": "client/dist/assets/index-Cg-2oUfq.css",
       "area": "client",
-      "bytes": 101214,
+      "bytes": 101121,
       "tracked": false,
       "kind": "build-artifact"
     },
     {
-      "path": "client/dist/assets/index-a_0hurIJ.js",
+      "path": "client/dist/assets/index-Cq3h7a5r.js",
       "area": "client",
-      "bytes": 1438790,
+      "bytes": 1435333,
       "tracked": false,
       "kind": "build-artifact"
     },
     {
-      "path": "client/dist/assets/index.es-DXu-0NtB.js",
+      "path": "client/dist/assets/index.es-Bstm4Ybr.js",
       "area": "client",
       "bytes": 151401,
       "tracked": false,
@@ -10260,15 +10261,18 @@
           "name": "CurrentCashierCard",
           "line": 5
         }
+      ],
+      "referencedBy": [
+        "client/src/pages/admin/CashiersPage.jsx"
       ]
     },
     {
       "path": "client/src/components/feature/admin/EditCashierDialog.jsx",
       "area": "client",
-      "bytes": 3767,
+      "bytes": 4327,
       "tracked": true,
       "kind": "code",
-      "lines": 135,
+      "lines": 150,
       "imports": [
         {
           "specifier": "react",
@@ -10371,6 +10375,9 @@
           "name": "EmployeePicker",
           "line": 12
         }
+      ],
+      "referencedBy": [
+        "client/src/pages/admin/CashiersPage.jsx"
       ]
     },
     {
@@ -11340,7 +11347,7 @@
     {
       "path": "client/src/components/feature/pos/CartPanel.jsx",
       "area": "client",
-      "bytes": 9303,
+      "bytes": 7946,
       "tracked": true,
       "lines": 233,
       "kind": "code",
@@ -12252,10 +12259,10 @@
     {
       "path": "client/src/components/feature/print/ReceiptSlip.jsx",
       "area": "client",
-      "bytes": 15517,
+      "bytes": 15204,
       "tracked": true,
       "kind": "code",
-      "lines": 451,
+      "lines": 445,
       "imports": [
         {
           "specifier": "date-fns",
@@ -12313,26 +12320,22 @@
           "line": 39
         },
         {
-          "name": "CODE_39",
+          "name": "SlipBarcode",
           "line": 47
         },
         {
-          "name": "SlipBarcode",
-          "line": 54
-        },
-        {
           "name": "SlipRow",
-          "line": 85
+          "line": 79
         },
         {
           "name": "ReceiptSlip",
-          "line": 105
+          "line": 99
         }
       ],
       "exports": [
         {
           "name": "ReceiptSlip",
-          "line": 105
+          "line": 99
         }
       ],
       "referencedBy": [
@@ -12601,8 +12604,7 @@
         }
       ],
       "referencedBy": [
-        "client/src/components/feature/invoices/InvoiceActionDialogs.jsx",
-        "client/src/pages/admin/CashiersPage.jsx"
+        "client/src/components/feature/invoices/InvoiceActionDialogs.jsx"
       ]
     },
     {
@@ -12709,7 +12711,7 @@
     {
       "path": "client/src/components/shared/Pagination.jsx",
       "area": "client",
-      "bytes": 2707,
+      "bytes": 2468,
       "tracked": true,
       "kind": "code",
       "lines": 96,
@@ -12747,7 +12749,6 @@
       ],
       "referencedBy": [
         "client/src/pages/admin/ActivityLogsPage.jsx",
-        "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/admin/ItemsRatePage.jsx",
         "client/src/pages/cashier/invoices/InvoicesPage.jsx"
       ]
@@ -13112,8 +13113,7 @@
         "client/src/components/feature/admin/EmployeePicker.jsx",
         "client/src/components/shared/SessionLockModal.jsx",
         "client/src/components/shared/SignedInProfileCard.jsx",
-        "client/src/layouts/Navbar/UserMenu.jsx",
-        "client/src/pages/admin/CashiersPage.jsx"
+        "client/src/layouts/Navbar/UserMenu.jsx"
       ]
     },
     {
@@ -13162,8 +13162,7 @@
         "client/src/components/feature/pos/VariantPickerDialog.jsx",
         "client/src/layouts/Navbar/AdminTopNav.jsx",
         "client/src/layouts/Navbar/SessionBadge.jsx",
-        "client/src/layouts/Navbar/SyncBadge.jsx",
-        "client/src/pages/admin/CashiersPage.jsx"
+        "client/src/layouts/Navbar/SyncBadge.jsx"
       ]
     },
     {
@@ -13220,7 +13219,6 @@
         "client/src/components/shared/SyncSignalGate.jsx",
         "client/src/components/ui/dialog.jsx",
         "client/src/layouts/Navbar/NotificationBell.jsx",
-        "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/admin/InvoiceDetailsPage.jsx",
         "client/src/pages/auth/LoginPage.jsx",
         "client/src/pages/cashier/close-cash-drawer/CloseCashDrawerPage.jsx",
@@ -13285,7 +13283,6 @@
         "client/src/components/shared/SignedInProfileCard.jsx",
         "client/src/components/shared/StatsCards.jsx",
         "client/src/pages/admin/ActivityLogsPage.jsx",
-        "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/admin/InvoiceDetailsPage.jsx",
         "client/src/pages/admin/ItemsRatePage.jsx",
         "client/src/pages/cashier/close-cash-drawer/CloseCashDrawerPage.jsx",
@@ -13416,7 +13413,6 @@
         "client/src/components/feature/pos/VariantPickerDialog.jsx",
         "client/src/components/feature/print/ReceiptDialog.jsx",
         "client/src/components/shared/ConfirmDialog.jsx",
-        "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/auth/LoginPage.jsx"
       ]
     },
@@ -13551,7 +13547,6 @@
         "client/src/components/shared/DateInput.jsx",
         "client/src/components/shared/PasswordInput.jsx",
         "client/src/components/shared/SignedInProfileCard.jsx",
-        "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/admin/InvoiceDetailsPage.jsx",
         "client/src/pages/auth/LoginPage.jsx",
         "client/src/pages/cashier/close-cash-drawer/CloseCashDrawerPage.jsx",
@@ -13704,8 +13699,7 @@
         "client/src/components/feature/admin/ItemTable.jsx",
         "client/src/components/feature/admin/LogTable.jsx",
         "client/src/components/feature/admin/VariantDetailsDialog.jsx",
-        "client/src/components/feature/invoices/InvoiceTable.jsx",
-        "client/src/pages/admin/CashiersPage.jsx"
+        "client/src/components/feature/invoices/InvoiceTable.jsx"
       ]
     },
     {
@@ -14080,10 +14074,10 @@
     {
       "path": "client/src/hooks/useAdminCashiers.js",
       "area": "client",
-      "bytes": 3142,
+      "bytes": 3235,
       "tracked": true,
       "kind": "code",
-      "lines": 93,
+      "lines": 96,
       "imports": [
         {
           "specifier": "react",
@@ -14105,31 +14099,30 @@
           "target": "client/src/rtk/features/auth/authSlice.js"
         },
         {
-          "specifier": "@/rtk/features/sync/syncSlice",
-          "line": 17,
-          "target": "client/src/rtk/features/sync/syncSlice.js"
-        },
-        {
           "specifier": "@/api/result",
-          "line": 18,
+          "line": 17,
           "target": "client/src/api/result.js"
         },
         {
           "specifier": "@/i18n",
-          "line": 19,
+          "line": 18,
           "target": "client/src/i18n/index.js"
         }
       ],
       "definitions": [
         {
           "name": "useAdminCashiers",
-          "line": 24
+          "line": 23
         }
       ],
       "exports": [
         {
           "name": "useAdminCashiers",
-          "line": 24
+          "line": 23
+        },
+        {
+          "name": "useAdminCashiers",
+          "line": 96
         }
       ],
       "referencedBy": [
@@ -14849,6 +14842,7 @@
       ],
       "referencedBy": [
         "client/src/components/feature/pos/CashPay.jsx",
+        "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/auth/LoginPage.jsx",
         "client/src/pages/cashier/close-cash-drawer/CloseCashDrawerPage.jsx",
         "client/src/pages/cashier/open-cash-drawer/OpenCashDrawerPage.jsx",
@@ -15289,7 +15283,6 @@
         "client/src/components/shared/SyncSignalGate.jsx",
         "client/src/context/AuthContext.jsx",
         "client/src/layouts/Navbar/SyncBadge.jsx",
-        "client/src/pages/admin/CashiersPage.jsx",
         "client/src/pages/cashier/sync/SyncPage.jsx"
       ]
     },
@@ -15393,9 +15386,9 @@
     {
       "path": "client/src/i18n/locales/en/translation.json",
       "area": "client",
-      "bytes": 35372,
+      "bytes": 34326,
       "tracked": true,
-      "lines": 834,
+      "lines": 809,
       "kind": "text",
       "keys": [
         "brand",
@@ -15428,7 +15421,6 @@
         "adminNav",
         "activityLogs",
         "itemsRate",
-        "cashierManagement",
         "cashiers",
         "invoiceDetailsAdmin",
         "shared",
@@ -15443,9 +15435,9 @@
     {
       "path": "client/src/i18n/locales/ur/translation.json",
       "area": "client",
-      "bytes": 47855,
+      "bytes": 46426,
       "tracked": true,
-      "lines": 833,
+      "lines": 808,
       "kind": "text",
       "keys": [
         "brand",
@@ -15478,7 +15470,6 @@
         "adminNav",
         "activityLogs",
         "itemsRate",
-        "cashierManagement",
         "cashiers",
         "invoiceDetailsAdmin",
         "shared",
@@ -16605,10 +16596,10 @@
     {
       "path": "client/src/lib/mapAdmin.js",
       "area": "client",
-      "bytes": 6867,
+      "bytes": 6442,
       "tracked": true,
       "kind": "code",
-      "lines": 226,
+      "lines": 218,
       "imports": [
         {
           "specifier": "@/api/result",
@@ -16678,15 +16669,15 @@
         },
         {
           "name": "mapEmployees",
-          "line": 188
+          "line": 180
         },
         {
           "name": "mapStoreProfileToForm",
-          "line": 195
+          "line": 187
         },
         {
           "name": "mapFormToStoreProfilePatch",
-          "line": 217
+          "line": 209
         }
       ],
       "exports": [
@@ -16728,15 +16719,15 @@
         },
         {
           "name": "mapEmployees",
-          "line": 188
+          "line": 180
         },
         {
           "name": "mapStoreProfileToForm",
-          "line": 195
+          "line": 187
         },
         {
           "name": "mapFormToStoreProfilePatch",
-          "line": 217
+          "line": 209
         }
       ],
       "referencedBy": [
@@ -17478,123 +17469,64 @@
     {
       "path": "client/src/pages/admin/CashiersPage.jsx",
       "area": "client",
-      "bytes": 10880,
+      "bytes": 3166,
       "tracked": true,
       "kind": "code",
-      "lines": 217,
+      "lines": 99,
       "imports": [
         {
           "specifier": "react",
           "line": 1
         },
         {
-          "specifier": "lucide-react",
+          "specifier": "sonner",
           "line": 2
         },
         {
-          "specifier": "sonner",
+          "specifier": "react-i18next",
           "line": 3
         },
         {
-          "specifier": "react-i18next",
-          "line": 4
-        },
-        {
-          "specifier": "@/components/ui/avatar",
-          "line": 5,
-          "target": "client/src/components/ui/avatar.jsx"
-        },
-        {
-          "specifier": "@/components/ui/badge",
-          "line": 6,
-          "target": "client/src/components/ui/badge.jsx"
-        },
-        {
-          "specifier": "@/components/ui/button",
-          "line": 7,
-          "target": "client/src/components/ui/button.jsx"
-        },
-        {
-          "specifier": "@/components/ui/card",
-          "line": 8,
-          "target": "client/src/components/ui/card.jsx"
-        },
-        {
-          "specifier": "@/components/ui/dialog",
-          "line": 9,
-          "target": "client/src/components/ui/dialog.jsx"
-        },
-        {
-          "specifier": "@/components/ui/input",
-          "line": 10,
-          "target": "client/src/components/ui/input.jsx"
-        },
-        {
-          "specifier": "@/components/ui/table",
-          "line": 11,
-          "target": "client/src/components/ui/table.jsx"
-        },
-        {
-          "specifier": "@/components/shared/ConfirmDialog",
-          "line": 12,
-          "target": "client/src/components/shared/ConfirmDialog.jsx"
-        },
-        {
           "specifier": "@/components/shared/PageHeader",
-          "line": 13,
+          "line": 4,
           "target": "client/src/components/shared/PageHeader.jsx"
         },
         {
-          "specifier": "@/components/shared/Pagination",
-          "line": 14,
-          "target": "client/src/components/shared/Pagination.jsx"
+          "specifier": "@/components/feature/admin/CurrentCashierCard",
+          "line": 5,
+          "target": "client/src/components/feature/admin/CurrentCashierCard.jsx"
+        },
+        {
+          "specifier": "@/components/feature/admin/EmployeePicker",
+          "line": 6,
+          "target": "client/src/components/feature/admin/EmployeePicker.jsx"
         },
         {
           "specifier": "@/components/feature/admin/EditCashierDialog",
-          "line": 15,
+          "line": 7,
           "target": "client/src/components/feature/admin/EditCashierDialog.jsx"
         },
         {
           "specifier": "@/hooks/useAdminCashiers",
-          "line": 16,
+          "line": 8,
           "target": "client/src/hooks/useAdminCashiers.js"
         },
         {
-          "specifier": "@/hooks/useSync",
-          "line": 17,
-          "target": "client/src/hooks/useSync.js"
+          "specifier": "@/hooks/useMinPending",
+          "line": 9,
+          "target": "client/src/hooks/useMinPending.js"
         }
       ],
       "definitions": [
         {
-          "name": "PAGE_SIZE",
-          "line": 19
-        },
-        {
-          "name": "COLUMNS",
-          "line": 20
-        },
-        {
-          "name": "timeRange",
-          "line": 22
-        },
-        {
-          "name": "CashierIdentity",
-          "line": 26
-        },
-        {
-          "name": "Hardware",
-          "line": 41
-        },
-        {
           "name": "CashiersPage",
-          "line": 55
+          "line": 12
         }
       ],
       "exports": [
         {
           "name": "CashiersPage",
-          "line": 55
+          "line": 12
         }
       ],
       "referencedBy": [
@@ -17783,7 +17715,7 @@
     {
       "path": "client/src/pages/auth/LoginPage.jsx",
       "area": "client",
-      "bytes": 7763,
+      "bytes": 7119,
       "tracked": true,
       "kind": "code",
       "lines": 204,
@@ -17895,7 +17827,7 @@
     {
       "path": "client/src/pages/cashier/close-cash-drawer/CloseCashDrawerPage.jsx",
       "area": "client",
-      "bytes": 17036,
+      "bytes": 12529,
       "tracked": true,
       "kind": "code",
       "lines": 339,
@@ -18271,7 +18203,7 @@
     {
       "path": "client/src/pages/cashier/open-cash-drawer/OpenCashDrawerPage.jsx",
       "area": "client",
-      "bytes": 6549,
+      "bytes": 4213,
       "tracked": true,
       "kind": "code",
       "lines": 115,
@@ -19016,10 +18948,10 @@
     {
       "path": "client/src/rtk/features/admin/adminSlice.js",
       "area": "client",
-      "bytes": 14584,
+      "bytes": 14526,
       "tracked": true,
       "kind": "code",
-      "lines": 434,
+      "lines": 433,
       "imports": [
         {
           "specifier": "@reduxjs/toolkit",
@@ -19086,111 +19018,111 @@
         },
         {
           "name": "assignCashier",
-          "line": 167
+          "line": 166
         },
         {
           "name": "updateEmployee",
-          "line": 184
+          "line": 183
         },
         {
           "name": "fetchStoreProfile",
-          "line": 201
+          "line": 200
         },
         {
           "name": "updateStoreProfile",
-          "line": 218
+          "line": 217
         },
         {
           "name": "adminSlice",
-          "line": 236
+          "line": 235
         },
         {
           "name": "selectAdminLogs",
-          "line": 405
+          "line": 404
         },
         {
           "name": "selectAdminProducts",
-          "line": 406
+          "line": 405
         },
         {
           "name": "selectAdminCategoryMeta",
-          "line": 407
+          "line": 406
         },
         {
           "name": "selectAdminProductById",
-          "line": 408
+          "line": 407
         },
         {
           "name": "selectAdminProductChildren",
-          "line": 410
+          "line": 409
         },
         {
           "name": "selectAdminLoadingProductChildren",
-          "line": 412
+          "line": 411
         },
         {
           "name": "selectAdminProductChildrenError",
-          "line": 414
+          "line": 413
         },
         {
           "name": "selectAdminEmployees",
-          "line": 416
+          "line": 415
         },
         {
           "name": "selectAdminCurrentCashier",
-          "line": 417
+          "line": 416
         },
         {
           "name": "selectAdminStoreForm",
-          "line": 418
+          "line": 417
         },
         {
           "name": "selectAdminStore",
-          "line": 419
+          "line": 418
         },
         {
           "name": "selectAdminLoadingLogs",
-          "line": 420
+          "line": 419
         },
         {
           "name": "selectAdminLoadingProducts",
-          "line": 421
+          "line": 420
         },
         {
           "name": "selectAdminLoadingProduct",
-          "line": 422
+          "line": 421
         },
         {
           "name": "selectAdminUpdatingProduct",
-          "line": 423
+          "line": 422
         },
         {
           "name": "selectAdminLoadingEmployees",
-          "line": 424
+          "line": 423
         },
         {
           "name": "selectAdminLoadingCashier",
-          "line": 426
+          "line": 425
         },
         {
           "name": "selectAdminAssigning",
-          "line": 427
+          "line": 426
         },
         {
           "name": "selectAdminUpdatingEmployee",
-          "line": 428
+          "line": 427
         },
         {
           "name": "selectAdminLoadingStore",
-          "line": 430
+          "line": 429
         },
         {
           "name": "selectAdminSavingStore",
-          "line": 431
+          "line": 430
         },
         {
           "name": "selectAdminError",
-          "line": 432
+          "line": 431
         }
       ],
       "exports": [
@@ -19224,107 +19156,111 @@
         },
         {
           "name": "assignCashier",
-          "line": 167
+          "line": 166
         },
         {
           "name": "updateEmployee",
-          "line": 184
+          "line": 183
         },
         {
           "name": "fetchStoreProfile",
-          "line": 201
+          "line": 200
         },
         {
           "name": "updateStoreProfile",
-          "line": 218
+          "line": 217
         },
         {
           "name": "selectAdminLogs",
-          "line": 405
+          "line": 404
         },
         {
           "name": "selectAdminProducts",
-          "line": 406
+          "line": 405
         },
         {
           "name": "selectAdminCategoryMeta",
-          "line": 407
+          "line": 406
         },
         {
           "name": "selectAdminProductById",
-          "line": 408
+          "line": 407
         },
         {
           "name": "selectAdminProductChildren",
-          "line": 410
+          "line": 409
         },
         {
           "name": "selectAdminLoadingProductChildren",
-          "line": 412
+          "line": 411
         },
         {
           "name": "selectAdminProductChildrenError",
-          "line": 414
+          "line": 413
         },
         {
           "name": "selectAdminEmployees",
-          "line": 416
+          "line": 415
         },
         {
           "name": "selectAdminCurrentCashier",
-          "line": 417
+          "line": 416
         },
         {
           "name": "selectAdminStoreForm",
-          "line": 418
+          "line": 417
         },
         {
           "name": "selectAdminStore",
-          "line": 419
+          "line": 418
         },
         {
           "name": "selectAdminLoadingLogs",
-          "line": 420
+          "line": 419
         },
         {
           "name": "selectAdminLoadingProducts",
-          "line": 421
+          "line": 420
         },
         {
           "name": "selectAdminLoadingProduct",
-          "line": 422
+          "line": 421
         },
         {
           "name": "selectAdminUpdatingProduct",
-          "line": 423
+          "line": 422
         },
         {
           "name": "selectAdminLoadingEmployees",
-          "line": 424
+          "line": 423
         },
         {
           "name": "selectAdminLoadingCashier",
-          "line": 426
+          "line": 425
         },
         {
           "name": "selectAdminAssigning",
-          "line": 427
+          "line": 426
         },
         {
           "name": "selectAdminUpdatingEmployee",
-          "line": 428
+          "line": 427
         },
         {
           "name": "selectAdminLoadingStore",
-          "line": 430
+          "line": 429
         },
         {
           "name": "selectAdminSavingStore",
-          "line": 431
+          "line": 430
         },
         {
           "name": "selectAdminError",
-          "line": 432
+          "line": 431
+        },
+        {
+          "name": "adminSlice",
+          "line": 433
         }
       ],
       "referencedBy": [
@@ -20389,10 +20325,10 @@
     {
       "path": "client/src/rtk/features/sync/syncSlice.js",
       "area": "client",
-      "bytes": 8434,
+      "bytes": 8527,
       "tracked": true,
       "kind": "code",
-      "lines": 238,
+      "lines": 239,
       "imports": [
         {
           "specifier": "@reduxjs/toolkit",
@@ -20444,197 +20380,200 @@
         },
         {
           "name": "mapStatusPayload",
-          "line": 52
+          "line": 53
         },
         {
           "name": "initialState",
-          "line": 75
+          "line": 76
         },
         {
           "name": "fetchSyncStatus",
-          "line": 97
+          "line": 98
         },
         {
           "name": "syncCatalog",
-          "line": 109
+          "line": 110
         },
         {
           "name": "retryFailedEvent",
-          "line": 135
+          "line": 136
         },
         {
           "name": "syncSlice",
-          "line": 150
+          "line": 151
         },
         {
           "name": "selectSyncLoading",
-          "line": 218
-        },
-        {
-          "name": "selectSyncStatusLoading",
           "line": 219
         },
         {
-          "name": "selectSyncError",
+          "name": "selectSyncStatusLoading",
           "line": 220
         },
         {
-          "name": "selectSyncLastResult",
+          "name": "selectSyncError",
           "line": 221
         },
         {
-          "name": "selectSyncOk",
+          "name": "selectSyncLastResult",
           "line": 222
         },
         {
-          "name": "selectSessionSyncOk",
+          "name": "selectSyncOk",
           "line": 223
         },
         {
-          "name": "selectBootstrapDone",
+          "name": "selectSessionSyncOk",
           "line": 224
         },
         {
-          "name": "selectCloudConfigured",
+          "name": "selectBootstrapDone",
           "line": 225
         },
         {
-          "name": "selectSyncOnline",
+          "name": "selectCloudConfigured",
           "line": 226
         },
         {
-          "name": "selectPendingOutbox",
+          "name": "selectSyncOnline",
           "line": 227
         },
         {
-          "name": "selectFailedOutbox",
+          "name": "selectPendingOutbox",
           "line": 228
         },
         {
-          "name": "selectCloudAuthRequired",
+          "name": "selectFailedOutbox",
           "line": 229
         },
         {
-          "name": "selectFailedEvents",
+          "name": "selectCloudAuthRequired",
           "line": 230
         },
         {
-          "name": "selectPendingByType",
+          "name": "selectFailedEvents",
           "line": 231
         },
         {
-          "name": "selectLastPullAt",
+          "name": "selectPendingByType",
           "line": 232
         },
         {
-          "name": "selectLastPushAt",
+          "name": "selectLastPullAt",
           "line": 233
         },
         {
-          "name": "selectSyncMeta",
+          "name": "selectLastPushAt",
           "line": 234
         },
         {
-          "name": "selectSyncCounts",
+          "name": "selectSyncMeta",
           "line": 235
         },
         {
-          "name": "selectRetryingId",
+          "name": "selectSyncCounts",
           "line": 236
+        },
+        {
+          "name": "selectRetryingId",
+          "line": 237
         }
       ],
       "exports": [
         {
           "name": "fetchSyncStatus",
-          "line": 97
+          "line": 98
         },
         {
           "name": "syncCatalog",
-          "line": 109
+          "line": 110
         },
         {
           "name": "retryFailedEvent",
-          "line": 135
+          "line": 136
         },
         {
           "name": "selectSyncLoading",
-          "line": 218
-        },
-        {
-          "name": "selectSyncStatusLoading",
           "line": 219
         },
         {
-          "name": "selectSyncError",
+          "name": "selectSyncStatusLoading",
           "line": 220
         },
         {
-          "name": "selectSyncLastResult",
+          "name": "selectSyncError",
           "line": 221
         },
         {
-          "name": "selectSyncOk",
+          "name": "selectSyncLastResult",
           "line": 222
         },
         {
-          "name": "selectSessionSyncOk",
+          "name": "selectSyncOk",
           "line": 223
         },
         {
-          "name": "selectBootstrapDone",
+          "name": "selectSessionSyncOk",
           "line": 224
         },
         {
-          "name": "selectCloudConfigured",
+          "name": "selectBootstrapDone",
           "line": 225
         },
         {
-          "name": "selectSyncOnline",
+          "name": "selectCloudConfigured",
           "line": 226
         },
         {
-          "name": "selectPendingOutbox",
+          "name": "selectSyncOnline",
           "line": 227
         },
         {
-          "name": "selectFailedOutbox",
+          "name": "selectPendingOutbox",
           "line": 228
         },
         {
-          "name": "selectCloudAuthRequired",
+          "name": "selectFailedOutbox",
           "line": 229
         },
         {
-          "name": "selectFailedEvents",
+          "name": "selectCloudAuthRequired",
           "line": 230
         },
         {
-          "name": "selectPendingByType",
+          "name": "selectFailedEvents",
           "line": 231
         },
         {
-          "name": "selectLastPullAt",
+          "name": "selectPendingByType",
           "line": 232
         },
         {
-          "name": "selectLastPushAt",
+          "name": "selectLastPullAt",
           "line": 233
         },
         {
-          "name": "selectSyncMeta",
+          "name": "selectLastPushAt",
           "line": 234
         },
         {
-          "name": "selectSyncCounts",
+          "name": "selectSyncMeta",
           "line": 235
         },
         {
-          "name": "selectRetryingId",
+          "name": "selectSyncCounts",
           "line": 236
+        },
+        {
+          "name": "selectRetryingId",
+          "line": 237
+        },
+        {
+          "name": "syncSlice",
+          "line": 239
         }
       ],
       "referencedBy": [
-        "client/src/hooks/useAdminCashiers.js",
         "client/src/hooks/useSync.js",
         "client/src/rtk/store.js"
       ]
@@ -20915,7 +20854,7 @@
     {
       "path": "electron/config/env.active.json",
       "area": "electron",
-      "bytes": 81,
+      "bytes": 82,
       "tracked": false,
       "kind": "build-artifact"
     },
@@ -20954,7 +20893,7 @@
     {
       "path": "electron/package.json",
       "area": "electron",
-      "bytes": 2473,
+      "bytes": 2508,
       "tracked": true,
       "kind": "text",
       "lines": 99,
@@ -20988,23 +20927,23 @@
       "kind": "build-artifact"
     },
     {
-      "path": "electron/release/FluxOne-Setup-1.1.0 Production.exe",
+      "path": "electron/release/FluxOne-Setup-1.1.0 Staging.exe",
       "area": "electron",
-      "bytes": 127259094,
+      "bytes": 127380476,
       "tracked": false,
       "kind": "build-artifact"
     },
     {
-      "path": "electron/release/FluxOne-Setup-1.1.0 Staging.exe",
+      "path": "electron/release/FluxOne-Setup-1.1.0-Staging-Login-Fix.exe",
       "area": "electron",
-      "bytes": 127258999,
+      "bytes": 127349791,
       "tracked": false,
       "kind": "build-artifact"
     },
     {
       "path": "electron/release/FluxOne-Setup-1.1.0.exe.blockmap",
       "area": "electron",
-      "bytes": 133991,
+      "bytes": 134121,
       "tracked": false,
       "kind": "build-artifact"
     },
@@ -21018,7 +20957,7 @@
     {
       "path": "electron/release/builder-effective-config.yaml",
       "area": "electron",
-      "bytes": 1151,
+      "bytes": 1182,
       "tracked": false,
       "kind": "build-artifact"
     },
@@ -21543,7 +21482,7 @@
     {
       "path": "electron/release/win-unpacked/resources/app.asar",
       "area": "electron",
-      "bytes": 349479,
+      "bytes": 350020,
       "tracked": false,
       "kind": "build-artifact"
     },
@@ -21575,40 +21514,40 @@
       "kind": "build-artifact"
     },
     {
-      "path": "electron/release/win-unpacked/resources/client-dist/assets/html2canvas-DEpuJQof.js",
+      "path": "electron/release/win-unpacked/resources/client-dist/assets/html2canvas-CcoQ8RpP.js",
       "area": "electron",
       "bytes": 199493,
       "tracked": false,
-      "kind": "build-artifact",
-      "workspaceCounterpart": "client/dist/assets/html2canvas-DEpuJQof.js",
-      "sameBytesAsCounterpart": true
+      "workspaceCounterpart": "client/dist/assets/html2canvas-CcoQ8RpP.js",
+      "sameBytesAsCounterpart": true,
+      "kind": "build-artifact"
     },
     {
-      "path": "electron/release/win-unpacked/resources/client-dist/assets/index-CVUtzfyW.css",
+      "path": "electron/release/win-unpacked/resources/client-dist/assets/index-Cg-2oUfq.css",
       "area": "electron",
-      "bytes": 101214,
+      "bytes": 101121,
       "tracked": false,
-      "kind": "build-artifact",
-      "workspaceCounterpart": "client/dist/assets/index-CVUtzfyW.css",
-      "sameBytesAsCounterpart": true
+      "workspaceCounterpart": "client/dist/assets/index-Cg-2oUfq.css",
+      "sameBytesAsCounterpart": true,
+      "kind": "build-artifact"
     },
     {
-      "path": "electron/release/win-unpacked/resources/client-dist/assets/index-a_0hurIJ.js",
+      "path": "electron/release/win-unpacked/resources/client-dist/assets/index-Cq3h7a5r.js",
       "area": "electron",
-      "bytes": 1438790,
+      "bytes": 1435333,
       "tracked": false,
-      "kind": "build-artifact",
-      "workspaceCounterpart": "client/dist/assets/index-a_0hurIJ.js",
-      "sameBytesAsCounterpart": true
+      "workspaceCounterpart": "client/dist/assets/index-Cq3h7a5r.js",
+      "sameBytesAsCounterpart": true,
+      "kind": "build-artifact"
     },
     {
-      "path": "electron/release/win-unpacked/resources/client-dist/assets/index.es-DXu-0NtB.js",
+      "path": "electron/release/win-unpacked/resources/client-dist/assets/index.es-Bstm4Ybr.js",
       "area": "electron",
       "bytes": 151401,
       "tracked": false,
-      "kind": "build-artifact",
-      "workspaceCounterpart": "client/dist/assets/index.es-DXu-0NtB.js",
-      "sameBytesAsCounterpart": true
+      "workspaceCounterpart": "client/dist/assets/index.es-Bstm4Ybr.js",
+      "sameBytesAsCounterpart": true,
+      "kind": "build-artifact"
     },
     {
       "path": "electron/release/win-unpacked/resources/client-dist/assets/purify.es-JEAr64Sr.js",
@@ -21667,7 +21606,7 @@
     {
       "path": "electron/release/win-unpacked/resources/config/env.active.json",
       "area": "electron",
-      "bytes": 81,
+      "bytes": 82,
       "tracked": false,
       "workspaceCounterpart": "electron/config/env.active.json",
       "sameBytesAsCounterpart": true,
@@ -21734,6 +21673,27 @@
       "kind": "sqlite-artifact"
     },
     {
+      "path": "electron/release/win-unpacked/resources/server/data/staging/fluxone-staging.db",
+      "area": "electron",
+      "bytes": 634880,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
+      "path": "electron/release/win-unpacked/resources/server/data/staging/fluxone-staging.db-shm",
+      "area": "electron",
+      "bytes": 32768,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
+      "path": "electron/release/win-unpacked/resources/server/data/staging/fluxone-staging.db-wal",
+      "area": "electron",
+      "bytes": 4120032,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
       "path": "electron/release/win-unpacked/resources/server/index.js",
       "area": "electron",
       "bytes": 950,
@@ -21772,7 +21732,7 @@
     {
       "path": "electron/release/win-unpacked/resources/server/src/config/constants.js",
       "area": "electron",
-      "bytes": 2851,
+      "bytes": 2804,
       "tracked": false,
       "workspaceCounterpart": "server/src/config/constants.js",
       "sameBytesAsCounterpart": true,
@@ -21817,7 +21777,7 @@
     {
       "path": "electron/release/win-unpacked/resources/server/src/controllers/auth.controller.js",
       "area": "electron",
-      "bytes": 11367,
+      "bytes": 11163,
       "tracked": false,
       "workspaceCounterpart": "server/src/controllers/auth.controller.js",
       "sameBytesAsCounterpart": true,
@@ -21847,7 +21807,7 @@
       "bytes": 4514,
       "tracked": false,
       "workspaceCounterpart": "server/src/controllers/employee.controller.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -21946,7 +21906,7 @@
       "bytes": 1783,
       "tracked": false,
       "workspaceCounterpart": "server/src/database/migrate.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22171,7 +22131,7 @@
       "bytes": 5464,
       "tracked": false,
       "workspaceCounterpart": "server/src/models/auth.model.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22198,7 +22158,7 @@
       "bytes": 4117,
       "tracked": false,
       "workspaceCounterpart": "server/src/models/employee.model.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22252,7 +22212,7 @@
       "bytes": 15397,
       "tracked": false,
       "workspaceCounterpart": "server/src/models/sale.model.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22288,7 +22248,7 @@
       "bytes": 9834,
       "tracked": false,
       "workspaceCounterpart": "server/src/models/syncOutbox.model.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22306,7 +22266,7 @@
       "bytes": 12174,
       "tracked": false,
       "workspaceCounterpart": "server/src/modules/sync/cloudClient.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22324,7 +22284,7 @@
       "bytes": 7234,
       "tracked": false,
       "workspaceCounterpart": "server/src/modules/sync/eventMappers.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22333,7 +22293,7 @@
       "bytes": 22643,
       "tracked": false,
       "workspaceCounterpart": "server/src/modules/sync/mappers.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22342,7 +22302,7 @@
       "bytes": 5265,
       "tracked": false,
       "workspaceCounterpart": "server/src/modules/sync/outboxHooks.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22360,7 +22320,7 @@
       "bytes": 36925,
       "tracked": false,
       "workspaceCounterpart": "server/src/modules/sync/syncApply.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22378,7 +22338,7 @@
       "bytes": 22694,
       "tracked": false,
       "workspaceCounterpart": "server/src/modules/sync/syncService.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22522,7 +22482,7 @@
       "bytes": 2002,
       "tracked": false,
       "workspaceCounterpart": "server/src/shared/middlewares/auth.middleware.js",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22846,7 +22806,7 @@
       "bytes": 815,
       "tracked": false,
       "workspaceCounterpart": "server/tests/sale-event-subtotal.test.mjs",
-      "sameBytesAsCounterpart": false,
+      "sameBytesAsCounterpart": true,
       "kind": "build-artifact"
     },
     {
@@ -22975,10 +22935,10 @@
     {
       "path": "electron/scripts/prepare-dist.mjs",
       "area": "electron",
-      "bytes": 5420,
+      "bytes": 5070,
       "tracked": true,
       "kind": "code",
-      "lines": 137,
+      "lines": 132,
       "imports": [
         {
           "specifier": "node:fs",
@@ -23048,31 +23008,31 @@
         },
         {
           "name": "bakeEnvironmentConfig",
-          "line": 81
+          "line": 76
         },
         {
           "name": "clientIndex",
-          "line": 98
+          "line": 93
         },
         {
           "name": "nodeDir",
-          "line": 124
+          "line": 119
         },
         {
           "name": "nodeName",
-          "line": 126
+          "line": 121
         },
         {
           "name": "bundledNode",
-          "line": 127
+          "line": 122
         },
         {
           "name": "logoSrc",
-          "line": 132
+          "line": 127
         },
         {
           "name": "iconDest",
-          "line": 133
+          "line": 128
         }
       ]
     },
@@ -23679,7 +23639,7 @@
     {
       "path": "electron/src/main/utils/paths.js",
       "area": "electron",
-      "bytes": 7726,
+      "bytes": 8267,
       "tracked": true,
       "kind": "code",
       "lines": 277,
@@ -24106,6 +24066,27 @@
       ]
     },
     {
+      "path": "server/data/production/fluxone-prod.db",
+      "area": "server",
+      "bytes": 823296,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
+      "path": "server/data/production/fluxone-prod.db-shm",
+      "area": "server",
+      "bytes": 32768,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
+      "path": "server/data/production/fluxone-prod.db-wal",
+      "area": "server",
+      "bytes": 4128272,
+      "tracked": false,
+      "kind": "sqlite-artifact"
+    },
+    {
       "path": "server/data/staging/fluxone-staging.db",
       "area": "server",
       "bytes": 4096,
@@ -24122,7 +24103,7 @@
     {
       "path": "server/data/staging/fluxone-staging.db-wal",
       "area": "server",
-      "bytes": 1965272,
+      "bytes": 2158912,
       "tracked": false,
       "kind": "sqlite-artifact"
     },
@@ -24343,7 +24324,7 @@
     {
       "path": "server/src/config/constants.js",
       "area": "server",
-      "bytes": 2851,
+      "bytes": 2804,
       "tracked": true,
       "kind": "code",
       "lines": 98,
@@ -24628,7 +24609,6 @@
         "server/tests/currency-text.test.mjs",
         "server/tests/invoice-actions.test.mjs",
         "server/tests/invoice-list-order.test.mjs",
-        "server/tests/invoice-uid.test.mjs",
         "server/tests/pricing-consistency.test.mjs"
       ]
     },
@@ -24819,7 +24799,7 @@
     {
       "path": "server/src/controllers/auth.controller.js",
       "area": "server",
-      "bytes": 11367,
+      "bytes": 11163,
       "tracked": true,
       "kind": "code",
       "lines": 320,
@@ -25162,10 +25142,10 @@
     {
       "path": "server/src/controllers/employee.controller.js",
       "area": "server",
-      "bytes": 5762,
+      "bytes": 4514,
       "tracked": true,
       "kind": "code",
-      "lines": 154,
+      "lines": 127,
       "imports": [
         {
           "specifier": "uuid",
@@ -25214,46 +25194,38 @@
       ],
       "definitions": [
         {
-          "name": "adminBranch",
-          "line": 16
-        },
-        {
-          "name": "cashierRow",
-          "line": 26
-        },
-        {
           "name": "list",
-          "line": 34
+          "line": 17
         },
         {
           "name": "currentCashier",
-          "line": 45
+          "line": 28
         },
         {
           "name": "update",
-          "line": 64
+          "line": 46
         },
         {
           "name": "assignCashier",
-          "line": 93
+          "line": 67
         }
       ],
       "exports": [
         {
           "name": "list",
-          "line": 34
+          "line": 17
         },
         {
           "name": "currentCashier",
-          "line": 45
+          "line": 28
         },
         {
           "name": "update",
-          "line": 64
+          "line": 46
         },
         {
           "name": "assignCashier",
-          "line": 93
+          "line": 67
         }
       ],
       "referencedBy": [
@@ -26327,20 +26299,12 @@
       ]
     },
     {
-      "path": "server/src/database/cloud_invoice_uid_cutover.sql",
-      "area": "server",
-      "bytes": 2217,
-      "tracked": false,
-      "kind": "sql",
-      "lines": 55
-    },
-    {
       "path": "server/src/database/migrate.js",
       "area": "server",
-      "bytes": 2365,
+      "bytes": 1783,
       "tracked": true,
       "kind": "code",
-      "lines": 76,
+      "lines": 67,
       "imports": [
         {
           "specifier": "node:fs",
@@ -26358,56 +26322,42 @@
           "specifier": "../config/database.js",
           "line": 4,
           "target": "server/src/config/database.js"
-        },
-        {
-          "specifier": "./migrations/020_unify_invoice_uids.js",
-          "line": 5,
-          "target": "server/src/database/migrations/020_unify_invoice_uids.js"
-        },
-        {
-          "specifier": "./migrations/021_canonical_invoice_outbox.js",
-          "line": 6,
-          "target": "server/src/database/migrations/021_canonical_invoice_outbox.js"
         }
       ],
       "definitions": [
         {
           "name": "__filename",
-          "line": 8
+          "line": 6
         },
         {
           "name": "__dirname",
-          "line": 9
+          "line": 7
         },
         {
           "name": "isMain",
-          "line": 10
+          "line": 8
         },
         {
           "name": "MIGRATIONS_DIR",
-          "line": 11
-        },
-        {
-          "name": "CODE_MIGRATIONS",
-          "line": 12
+          "line": 9
         },
         {
           "name": "ensureMigrationsTable",
-          "line": 17
+          "line": 11
         },
         {
           "name": "listMigrationFiles",
-          "line": 26
+          "line": 20
         },
         {
           "name": "migrate",
-          "line": 33
+          "line": 27
         }
       ],
       "exports": [
         {
           "name": "migrate",
-          "line": 33
+          "line": 27
         }
       ],
       "referencedBy": [
@@ -26417,7 +26367,6 @@
         "server/tests/currency-text.test.mjs",
         "server/tests/invoice-actions.test.mjs",
         "server/tests/invoice-list-order.test.mjs",
-        "server/tests/invoice-uid.test.mjs",
         "server/tests/pricing-consistency.test.mjs"
       ]
     },
@@ -27086,132 +27035,17 @@
       ]
     },
     {
-      "path": "server/src/database/migrations/020_unify_invoice_uids.js",
+      "path": "server/src/database/migrations/019_product_display_id.sql",
       "area": "server",
-      "bytes": 4145,
-      "tracked": false,
-      "kind": "code",
-      "lines": 83,
-      "imports": [
-        {
-          "specifier": "../../shared/utils/invoiceUid.js",
-          "line": 1,
-          "target": "server/src/shared/utils/invoiceUid.js"
-        }
-      ],
-      "definitions": [
-        {
-          "name": "REFERENCES",
-          "line": 3
-        },
-        {
-          "name": "unifyInvoiceUids",
-          "line": 14
-        }
-      ],
-      "exports": [
-        {
-          "name": "unifyInvoiceUids",
-          "line": 14
-        }
-      ],
-      "referencedBy": [
-        "server/src/database/migrate.js",
-        "server/src/database/migrations/021_canonical_invoice_outbox.js"
-      ]
-    },
-    {
-      "path": "server/src/database/migrations/021_canonical_invoice_outbox.js",
-      "area": "server",
-      "tracked": false,
-      "kind": "code",
-      "bytes": 1589,
-      "lines": 27,
-      "imports": [
-        {
-          "specifier": "node:crypto",
-          "line": 1
-        },
-        {
-          "specifier": "./020_unify_invoice_uids.js",
-          "line": 2,
-          "target": "server/src/database/migrations/020_unify_invoice_uids.js"
-        }
-      ],
-      "definitions": [
-        {
-          "name": "canonicalizeInvoiceOutbox",
-          "line": 4
-        }
-      ],
-      "exports": [
-        {
-          "name": "canonicalizeInvoiceOutbox",
-          "line": 4
-        }
-      ],
-      "referencedBy": [
-        "server/src/database/migrate.js",
-        "server/tests/invoice-uid.test.mjs"
-      ]
-    },
-    {
-      "path": "server/src/database/migrations/022_cashier_management.sql",
-      "area": "server",
+      "bytes": 321,
+      "tracked": true,
       "kind": "sql",
-      "bytes": 305,
-      "tracked": false,
       "lines": 5,
       "schemaObjects": [
         {
           "operation": "ALTER TABLE",
-          "name": "employees",
-          "line": 1
-        },
-        {
-          "operation": "ALTER TABLE",
-          "name": "employees",
-          "line": 2
-        },
-        {
-          "operation": "ALTER TABLE",
-          "name": "employees",
-          "line": 3
-        },
-        {
-          "operation": "CREATE INDEX",
-          "name": "idx_employees_branch_role",
-          "line": 5
-        }
-      ]
-    },
-    {
-      "path": "server/src/database/migrations/023_branch_staff_roster.sql",
-      "area": "server",
-      "kind": "sql",
-      "bytes": 95,
-      "tracked": false,
-      "lines": 4,
-      "schemaObjects": [
-        {
-          "operation": "CREATE TABLE",
-          "name": "branch_staff_roster",
-          "line": 1
-        }
-      ]
-    },
-    {
-      "path": "server/src/database/migrations/024_product_display_id.sql",
-      "area": "server",
-      "kind": "sql",
-      "bytes": 219,
-      "tracked": false,
-      "lines": 4,
-      "schemaObjects": [
-        {
-          "operation": "ALTER TABLE",
           "name": "products",
-          "line": 1
+          "line": 2
         }
       ]
     },
@@ -27560,7 +27394,7 @@
     {
       "path": "server/src/models/auth.model.js",
       "area": "server",
-      "bytes": 5492,
+      "bytes": 5464,
       "tracked": true,
       "kind": "code",
       "lines": 230,
@@ -27973,10 +27807,10 @@
     {
       "path": "server/src/models/employee.model.js",
       "area": "server",
-      "bytes": 4642,
+      "bytes": 4117,
       "tracked": true,
       "kind": "code",
-      "lines": 182,
+      "lines": 172,
       "imports": [
         {
           "specifier": "../config/database.js",
@@ -27990,66 +27824,62 @@
           "line": 6
         },
         {
-          "name": "employeeWithProfile",
-          "line": 20
-        },
-        {
           "name": "runTx",
-          "line": 25
+          "line": 16
         },
         {
           "name": "listEmployees",
-          "line": 29
+          "line": 20
         },
         {
           "name": "findEmployeeById",
-          "line": 55
+          "line": 45
         },
         {
           "name": "getCurrentCashier",
-          "line": 71
+          "line": 61
         },
         {
           "name": "assignCashier",
-          "line": 93
+          "line": 82
         },
         {
           "name": "listActiveCashiers",
-          "line": 108
+          "line": 97
         },
         {
           "name": "updateEmployee",
-          "line": 123
+          "line": 111
         }
       ],
       "exports": [
         {
           "name": "runTx",
-          "line": 25
+          "line": 16
         },
         {
           "name": "listEmployees",
-          "line": 29
+          "line": 20
         },
         {
           "name": "findEmployeeById",
-          "line": 55
+          "line": 45
         },
         {
           "name": "getCurrentCashier",
-          "line": 71
+          "line": 61
         },
         {
           "name": "assignCashier",
-          "line": 93
+          "line": 82
         },
         {
           "name": "listActiveCashiers",
-          "line": 108
+          "line": 97
         },
         {
           "name": "updateEmployee",
-          "line": 123
+          "line": 111
         }
       ],
       "referencedBy": [
@@ -28446,10 +28276,10 @@
     {
       "path": "server/src/models/sale.model.js",
       "area": "server",
-      "bytes": 15190,
+      "bytes": 15397,
       "tracked": true,
       "kind": "code",
-      "lines": 533,
+      "lines": 547,
       "imports": [
         {
           "specifier": "../config/database.js",
@@ -28470,263 +28300,258 @@
           "specifier": "./catalog.model.js",
           "line": 8,
           "target": "server/src/models/catalog.model.js"
-        },
-        {
-          "specifier": "../shared/utils/invoiceUid.js",
-          "line": 9,
-          "target": "server/src/shared/utils/invoiceUid.js"
         }
       ],
       "definitions": [
         {
           "name": "TAB_FIELDS",
-          "line": 11
+          "line": 10
         },
         {
           "name": "runTx",
-          "line": 25
+          "line": 24
         },
         {
           "name": "listOpenTabs",
-          "line": 29
+          "line": 28
         },
         {
           "name": "findOpenTab",
-          "line": 43
+          "line": 42
         },
         {
           "name": "nextTabIndex",
-          "line": 60
+          "line": 59
         },
         {
           "name": "createTab",
-          "line": 73
+          "line": 72
         },
         {
           "name": "findOpenExchangeTab",
-          "line": 86
+          "line": 85
         },
         {
           "name": "createExchangeTab",
-          "line": 103
+          "line": 102
         },
         {
           "name": "updateExchangeTab",
-          "line": 139
+          "line": 138
         },
         {
           "name": "clearTabItems",
-          "line": 154
+          "line": 153
         },
         {
           "name": "incrementStock",
-          "line": 160
+          "line": 159
         },
         {
           "name": "voidTab",
-          "line": 170
+          "line": 169
         },
         {
           "name": "countOpenTabs",
-          "line": 184
+          "line": 183
         },
         {
           "name": "ITEM_WITH_IMAGE",
-          "line": 197
+          "line": 196
         },
         {
           "name": "listItems",
-          "line": 210
+          "line": 209
         },
         {
           "name": "findItem",
-          "line": 225
+          "line": 224
         },
         {
           "name": "findItemByProduct",
-          "line": 242
+          "line": 241
         },
         {
           "name": "addItem",
-          "line": 259
+          "line": 258
         },
         {
           "name": "updateItemQty",
-          "line": 272
+          "line": 271
         },
         {
           "name": "removeItem",
-          "line": 283
+          "line": 282
         },
         {
           "name": "getProductTaxes",
-          "line": 295
+          "line": 294
         },
         {
           "name": "r2",
-          "line": 299
+          "line": 298
         },
         {
           "name": "computeTotals",
-          "line": 303
+          "line": 302
         },
         {
           "name": "nextInvoiceId",
-          "line": 359
+          "line": 358
         },
         {
           "name": "assertAndDecrementStock",
-          "line": 373
+          "line": 387
         },
         {
           "name": "markTabCheckedOut",
-          "line": 406
+          "line": 420
         },
         {
           "name": "insertSaleInvoice",
-          "line": 416
+          "line": 430
         },
         {
           "name": "insertSaleInvoiceItem",
-          "line": 431
+          "line": 445
         },
         {
           "name": "insertSaleInvoiceTax",
-          "line": 446
+          "line": 460
         },
         {
           "name": "insertSaleCashMovement",
-          "line": 456
+          "line": 470
         },
         {
           "name": "insertSaleInventory",
-          "line": 466
+          "line": 480
         },
         {
           "name": "getStoreProfile",
-          "line": 476
+          "line": 490
         },
         {
           "name": "getInvoiceBundle",
-          "line": 492
+          "line": 506
         }
       ],
       "exports": [
         {
           "name": "runTx",
-          "line": 25
+          "line": 24
         },
         {
           "name": "listOpenTabs",
-          "line": 29
+          "line": 28
         },
         {
           "name": "findOpenTab",
-          "line": 43
+          "line": 42
         },
         {
           "name": "createTab",
-          "line": 73
+          "line": 72
         },
         {
           "name": "findOpenExchangeTab",
-          "line": 86
+          "line": 85
         },
         {
           "name": "createExchangeTab",
-          "line": 103
+          "line": 102
         },
         {
           "name": "updateExchangeTab",
-          "line": 139
+          "line": 138
         },
         {
           "name": "clearTabItems",
-          "line": 154
+          "line": 153
         },
         {
           "name": "incrementStock",
-          "line": 160
+          "line": 159
         },
         {
           "name": "voidTab",
-          "line": 170
+          "line": 169
         },
         {
           "name": "countOpenTabs",
-          "line": 184
+          "line": 183
         },
         {
           "name": "listItems",
-          "line": 210
+          "line": 209
         },
         {
           "name": "findItem",
-          "line": 225
+          "line": 224
         },
         {
           "name": "findItemByProduct",
-          "line": 242
+          "line": 241
         },
         {
           "name": "addItem",
-          "line": 259
+          "line": 258
         },
         {
           "name": "updateItemQty",
-          "line": 272
+          "line": 271
         },
         {
           "name": "removeItem",
-          "line": 283
+          "line": 282
         },
         {
           "name": "getProductTaxes",
-          "line": 295
+          "line": 294
         },
         {
           "name": "computeTotals",
-          "line": 303
+          "line": 302
         },
         {
           "name": "nextInvoiceId",
-          "line": 359
+          "line": 358
         },
         {
           "name": "assertAndDecrementStock",
-          "line": 373
+          "line": 387
         },
         {
           "name": "markTabCheckedOut",
-          "line": 406
+          "line": 420
         },
         {
           "name": "insertSaleInvoice",
-          "line": 416
+          "line": 430
         },
         {
           "name": "insertSaleInvoiceItem",
-          "line": 431
+          "line": 445
         },
         {
           "name": "insertSaleInvoiceTax",
-          "line": 446
+          "line": 460
         },
         {
           "name": "insertSaleCashMovement",
-          "line": 456
+          "line": 470
         },
         {
           "name": "insertSaleInventory",
-          "line": 466
+          "line": 480
         },
         {
           "name": "getStoreProfile",
-          "line": 476
+          "line": 490
         },
         {
           "name": "getInvoiceBundle",
-          "line": 492
+          "line": 506
         }
       ],
       "referencedBy": [
@@ -28734,7 +28559,6 @@
         "server/src/controllers/return.controller.js",
         "server/src/controllers/sale.controller.js",
         "server/src/modules/pos/checkoutExchange.js",
-        "server/tests/invoice-uid.test.mjs",
         "server/tests/pricing-consistency.test.mjs"
       ]
     },
@@ -28917,17 +28741,16 @@
         "server/src/modules/sync/pushListener.js",
         "server/src/modules/sync/syncApply.js",
         "server/src/modules/sync/syncService.js",
-        "server/src/shared/middlewares/sync.middleware.js",
-        "server/tests/invoice-uid.test.mjs"
+        "server/src/shared/middlewares/sync.middleware.js"
       ]
     },
     {
       "path": "server/src/models/syncOutbox.model.js",
       "area": "server",
-      "bytes": 9690,
+      "bytes": 9834,
       "tracked": true,
       "kind": "code",
-      "lines": 365,
+      "lines": 368,
       "imports": [
         {
           "specifier": "../config/database.js",
@@ -28999,23 +28822,23 @@
         },
         {
           "name": "countPendingByType",
-          "line": 227
+          "line": 230
         },
         {
           "name": "markAccepted",
-          "line": 259
+          "line": 262
         },
         {
           "name": "markSkipped",
-          "line": 279
+          "line": 282
         },
         {
           "name": "markRejected",
-          "line": 306
+          "line": 309
         },
         {
           "name": "markInvoiceCloudSynced",
-          "line": 346
+          "line": 349
         }
       ],
       "exports": [
@@ -29061,23 +28884,23 @@
         },
         {
           "name": "countPendingByType",
-          "line": 227
+          "line": 230
         },
         {
           "name": "markAccepted",
-          "line": 259
+          "line": 262
         },
         {
           "name": "markSkipped",
-          "line": 279
+          "line": 282
         },
         {
           "name": "markRejected",
-          "line": 306
+          "line": 309
         },
         {
           "name": "markInvoiceCloudSynced",
-          "line": 346
+          "line": 349
         }
       ],
       "referencedBy": [
@@ -29193,10 +29016,10 @@
     {
       "path": "server/src/modules/sync/cloudClient.js",
       "area": "server",
-      "bytes": 13843,
+      "bytes": 12174,
       "tracked": true,
       "kind": "code",
-      "lines": 433,
+      "lines": 400,
       "imports": [
         {
           "specifier": "../../models/syncMeta.model.js",
@@ -29204,155 +29027,136 @@
           "target": "server/src/models/syncMeta.model.js"
         },
         {
-          "specifier": "../../shared/utils/invoiceUid.js",
-          "line": 2,
-          "target": "server/src/shared/utils/invoiceUid.js"
-        },
-        {
-          "specifier": "./syncErrorCodes.js",
-          "line": 3,
-          "target": "server/src/modules/sync/syncErrorCodes.js"
-        },
-        {
           "specifier": "./cloudErrors.js",
-          "line": 4,
+          "line": 2,
           "target": "server/src/modules/sync/cloudErrors.js"
         }
       ],
       "definitions": [
         {
           "name": "DEFAULT_TIMEOUT_MS",
-          "line": 11
+          "line": 9
         },
         {
           "name": "SESSION_SKEW_MS",
-          "line": 13
+          "line": 11
         },
         {
           "name": "trimTrailingSlashes",
-          "line": 15
+          "line": 13
         },
         {
           "name": "resolveCloudApiBase",
-          "line": 19
+          "line": 17
         },
         {
           "name": "buildUrl",
-          "line": 25
+          "line": 23
         },
         {
           "name": "parseCloudJson",
-          "line": 35
+          "line": 33
         },
         {
           "name": "unwrapCloudData",
-          "line": 47
+          "line": 45
         },
         {
           "name": "parseTokenBundle",
-          "line": 69
+          "line": 67
         },
         {
           "name": "getConfiguredApiBase",
-          "line": 84
+          "line": 82
         },
         {
           "name": "isCloudSessionExpired",
-          "line": 101
+          "line": 99
         },
         {
           "name": "cloudFetch",
-          "line": 108
+          "line": 106
         },
         {
           "name": "authorizedRequest",
-          "line": 167
+          "line": 165
         },
         {
           "name": "isCloudConfigured",
-          "line": 200
+          "line": 198
         },
         {
           "name": "login",
-          "line": 208
+          "line": 206
         },
         {
           "name": "ensureValidSession",
-          "line": 241
+          "line": 239
         },
         {
           "name": "openStream",
-          "line": 271
+          "line": 269
         },
         {
           "name": "getBootstrap",
-          "line": 279
-        },
-        {
-          "name": "getBranchStaffRoster",
-          "line": 294
+          "line": 277
         },
         {
           "name": "getDelta",
-          "line": 308
+          "line": 292
         },
         {
           "name": "getSalesPage",
-          "line": 332
+          "line": 316
         },
         {
           "name": "pushEvents",
-          "line": 361
+          "line": 345
         }
       ],
       "exports": [
         {
           "name": "resolveCloudApiBase",
-          "line": 19
+          "line": 17
         },
         {
           "name": "isCloudConfigured",
-          "line": 200
+          "line": 198
         },
         {
           "name": "login",
-          "line": 208
+          "line": 206
         },
         {
           "name": "ensureValidSession",
-          "line": 241
+          "line": 239
         },
         {
           "name": "openStream",
-          "line": 271
+          "line": 269
         },
         {
           "name": "getBootstrap",
-          "line": 279
-        },
-        {
-          "name": "getBranchStaffRoster",
-          "line": 294
+          "line": 277
         },
         {
           "name": "getDelta",
-          "line": 308
+          "line": 292
         },
         {
           "name": "getSalesPage",
-          "line": 332
+          "line": 316
         },
         {
           "name": "pushEvents",
-          "line": 361
+          "line": 345
         }
       ],
       "referencedBy": [
         "server/src/controllers/setup.controller.js",
         "server/src/controllers/sync.controller.js",
         "server/src/modules/sync/pushListener.js",
-        "server/src/modules/sync/syncService.js",
-        "server/tests/invoice-uid.test.mjs"
+        "server/src/modules/sync/syncService.js"
       ]
     },
     {
@@ -29424,88 +29228,78 @@
     {
       "path": "server/src/modules/sync/eventMappers.js",
       "area": "server",
-      "bytes": 7550,
+      "bytes": 7234,
       "tracked": true,
       "kind": "code",
-      "lines": 259,
+      "lines": 252,
       "imports": [
         {
           "specifier": "./syncErrorCodes.js",
           "line": 1,
           "target": "server/src/modules/sync/syncErrorCodes.js"
-        },
-        {
-          "specifier": "../../shared/utils/invoiceUid.js",
-          "line": 2,
-          "target": "server/src/shared/utils/invoiceUid.js"
         }
       ],
       "definitions": [
         {
-          "name": "invoiceReference",
-          "line": 4
-        },
-        {
           "name": "resolveCounterCode",
-          "line": 14
+          "line": 3
         },
         {
           "name": "mapSaleLines",
-          "line": 21
+          "line": 10
         },
         {
           "name": "resolveStaffUserId",
-          "line": 41
+          "line": 30
         },
         {
           "name": "resolveEmployeeId",
-          "line": 55
+          "line": 44
         },
         {
           "name": "mapInvoiceToSaleEvent",
-          "line": 68
+          "line": 57
         },
         {
           "name": "mapRefundEvent",
-          "line": 132
+          "line": 122
         },
         {
           "name": "mapActivityToCashierLog",
-          "line": 190
+          "line": 183
         },
         {
           "name": "mapProductPriceUpdateEvent",
-          "line": 235
+          "line": 228
         }
       ],
       "exports": [
         {
           "name": "mapInvoiceToSaleEvent",
-          "line": 68
+          "line": 57
         },
         {
           "name": "mapRefundEvent",
-          "line": 132
+          "line": 122
         },
         {
           "name": "mapActivityToCashierLog",
-          "line": 190
+          "line": 183
         },
         {
           "name": "mapProductPriceUpdateEvent",
-          "line": 235
+          "line": 228
         }
       ],
       "referencedBy": [
         "server/src/modules/sync/outboxHooks.js",
-        "server/tests/invoice-uid.test.mjs",
         "server/tests/sale-event-subtotal.test.mjs"
       ]
     },
     {
       "path": "server/src/modules/sync/mappers.js",
       "area": "server",
-      "bytes": 22676,
+      "bytes": 22643,
       "tracked": true,
       "kind": "code",
       "lines": 712,
@@ -29748,10 +29542,10 @@
     {
       "path": "server/src/modules/sync/outboxHooks.js",
       "area": "server",
-      "bytes": 5039,
+      "bytes": 5265,
       "tracked": true,
       "kind": "code",
-      "lines": 216,
+      "lines": 220,
       "imports": [
         {
           "specifier": "node:crypto",
@@ -29806,19 +29600,19 @@
         },
         {
           "name": "queueRefundEvent",
-          "line": 65
+          "line": 66
         },
         {
           "name": "queueCashierLog",
-          "line": 89
+          "line": 91
         },
         {
           "name": "queueProductPriceUpdate",
-          "line": 131
+          "line": 133
         },
         {
           "name": "queueExchangeEvents",
-          "line": 170
+          "line": 172
         }
       ],
       "exports": [
@@ -29832,19 +29626,19 @@
         },
         {
           "name": "queueRefundEvent",
-          "line": 65
+          "line": 66
         },
         {
           "name": "queueCashierLog",
-          "line": 89
+          "line": 91
         },
         {
           "name": "queueProductPriceUpdate",
-          "line": 131
+          "line": 133
         },
         {
           "name": "queueExchangeEvents",
-          "line": 170
+          "line": 172
         }
       ],
       "referencedBy": [
@@ -29940,10 +29734,10 @@
     {
       "path": "server/src/modules/sync/syncApply.js",
       "area": "server",
-      "bytes": 36928,
+      "bytes": 36925,
       "tracked": true,
       "kind": "code",
-      "lines": 1102,
+      "lines": 1126,
       "imports": [
         {
           "specifier": "node:crypto",
@@ -29968,147 +29762,146 @@
           "specifier": "../../shared/utils/passwordHash.js",
           "line": 20,
           "target": "server/src/shared/utils/passwordHash.js"
-        },
-        {
-          "specifier": "../../shared/utils/invoiceUid.js",
-          "line": 21,
-          "target": "server/src/shared/utils/invoiceUid.js"
         }
       ],
       "definitions": [
         {
           "name": "runApplyTransaction",
-          "line": 23
+          "line": 22
         },
         {
           "name": "renameLegacyUniqueConflict",
-          "line": 27
+          "line": 26
         },
         {
           "name": "retireLegacyEmployeeLogin",
-          "line": 46
+          "line": 45
         },
         {
           "name": "purgeLegacySeedData",
-          "line": 63
+          "line": 62
         },
         {
           "name": "applyCatalogSnapshot",
-          "line": 91
+          "line": 90
         },
         {
           "name": "applyUsers",
-          "line": 186
+          "line": 184
         },
         {
           "name": "deactivateMissingSyncedEmployees",
-          "line": 252
+          "line": 245
         },
         {
           "name": "applyCategories",
-          "line": 275
+          "line": 267
         },
         {
           "name": "applyTaxes",
-          "line": 328
+          "line": 320
         },
         {
           "name": "applyProducts",
-          "line": 356
+          "line": 348
         },
         {
           "name": "applyProductTaxes",
-          "line": 504
+          "line": 496
         },
         {
           "name": "applyCounters",
-          "line": 536
+          "line": 528
         },
         {
           "name": "loadLocalOffersMap",
-          "line": 558
+          "line": 550
         },
         {
           "name": "applyOffers",
-          "line": 575
+          "line": 567
         },
         {
           "name": "applyStoreProfile",
-          "line": 665
+          "line": 657
         },
         {
           "name": "INVOICE_TYPES",
-          "line": 742
+          "line": 734
         },
         {
           "name": "PAYMENT_STATUSES",
-          "line": 743
+          "line": 735
         },
         {
           "name": "normalizeInvoiceType",
-          "line": 745
+          "line": 737
         },
         {
           "name": "normalizePaymentStatus",
-          "line": 756
+          "line": 748
         },
         {
           "name": "num",
-          "line": 770
+          "line": 762
         },
         {
           "name": "readOutboxInvoiceKey",
-          "line": 775
+          "line": 767
         },
         {
           "name": "collectPendingStockDeltas",
-          "line": 785
+          "line": 784
         },
         {
           "name": "collectPendingOutboxInvoiceKeys",
-          "line": 811
+          "line": 810
         },
         {
           "name": "findLocalInvoice",
-          "line": 830
+          "line": 829
         },
         {
           "name": "resolveEmployeeId",
-          "line": 861
+          "line": 860
         },
         {
           "name": "resolveProductId",
-          "line": 869
+          "line": 868
         },
         {
           "name": "resolveOriginalInvoiceId",
-          "line": 875
+          "line": 874
         },
         {
           "name": "upsertInvoiceFromCloud",
-          "line": 883
+          "line": 882
         },
         {
           "name": "applyCloudSales",
           "line": 1012
         },
         {
+          "name": "bumpInvoiceIdCounter",
+          "line": 1067
+        },
+        {
           "name": "markBootstrapDone",
-          "line": 1072
+          "line": 1096
         },
         {
           "name": "applyCloudNotifications",
-          "line": 1077
+          "line": 1101
         }
       ],
       "exports": [
         {
           "name": "runApplyTransaction",
-          "line": 23
+          "line": 22
         },
         {
           "name": "applyCatalogSnapshot",
-          "line": 91
+          "line": 90
         },
         {
           "name": "applyCloudSales",
@@ -30116,12 +29909,11 @@
         },
         {
           "name": "markBootstrapDone",
-          "line": 1072
+          "line": 1096
         }
       ],
       "referencedBy": [
-        "server/src/modules/sync/syncService.js",
-        "server/tests/invoice-uid.test.mjs"
+        "server/src/modules/sync/syncService.js"
       ]
     },
     {
@@ -30213,7 +30005,6 @@
       ],
       "referencedBy": [
         "server/src/models/syncOutbox.model.js",
-        "server/src/modules/sync/cloudClient.js",
         "server/src/modules/sync/eventMappers.js",
         "server/src/modules/sync/outboxHooks.js",
         "server/src/modules/sync/syncService.js"
@@ -30222,10 +30013,10 @@
     {
       "path": "server/src/modules/sync/syncService.js",
       "area": "server",
-      "bytes": 24152,
+      "bytes": 22694,
       "tracked": true,
       "kind": "code",
-      "lines": 739,
+      "lines": 706,
       "imports": [
         {
           "specifier": "../../config/index.js",
@@ -30294,72 +30085,68 @@
           "line": 71
         },
         {
-          "name": "enrichStaffSnapshot",
-          "line": 75
-        },
-        {
           "name": "pullBootstrap",
-          "line": 112
+          "line": 79
         },
         {
           "name": "pullAllSalesPages",
-          "line": 135
+          "line": 102
         },
         {
           "name": "pullDelta",
-          "line": 169
+          "line": 136
         },
         {
           "name": "SYNC_PUSH_MAX_EVENTS",
-          "line": 201
+          "line": 168
         },
         {
           "name": "applyAcceptedEvents",
-          "line": 203
+          "line": 170
         },
         {
           "name": "applySkippedEvents",
-          "line": 218
+          "line": 185
         },
         {
           "name": "applyRejectedEvents",
-          "line": 225
+          "line": 192
         },
         {
           "name": "buildRejectionContext",
-          "line": 255
+          "line": 222
         },
         {
           "name": "pushOutbox",
-          "line": 272
+          "line": 239
         },
         {
           "name": "readInvoiceIdFromPayload",
-          "line": 397
+          "line": 364
         },
         {
           "name": "pushEachSeparately",
-          "line": 406
+          "line": 373
         },
         {
           "name": "handlePushFailure",
-          "line": 418
+          "line": 385
         },
         {
           "name": "pullDeltaSafe",
-          "line": 584
+          "line": 551
         },
         {
           "name": "runSyncCycle",
-          "line": 628
+          "line": 595
         },
         {
           "name": "getSyncStatus",
-          "line": 705
+          "line": 672
         },
         {
           "name": "retryFailedEvent",
-          "line": 720
+          "line": 687
         }
       ],
       "exports": [
@@ -30377,31 +30164,31 @@
         },
         {
           "name": "pullBootstrap",
-          "line": 112
+          "line": 79
         },
         {
           "name": "pullDelta",
-          "line": 169
+          "line": 136
         },
         {
           "name": "SYNC_PUSH_MAX_EVENTS",
-          "line": 201
+          "line": 168
         },
         {
           "name": "pushOutbox",
-          "line": 272
+          "line": 239
         },
         {
           "name": "runSyncCycle",
-          "line": 628
+          "line": 595
         },
         {
           "name": "getSyncStatus",
-          "line": 705
+          "line": 672
         },
         {
           "name": "retryFailedEvent",
-          "line": 720
+          "line": 687
         }
       ],
       "referencedBy": [
@@ -31678,10 +31465,10 @@
     {
       "path": "server/src/shared/middlewares/auth.middleware.js",
       "area": "server",
-      "bytes": 2144,
+      "bytes": 2002,
       "tracked": true,
       "kind": "code",
-      "lines": 60,
+      "lines": 58,
       "imports": [
         {
           "specifier": "jsonwebtoken",
@@ -31724,11 +31511,11 @@
         },
         {
           "name": "requireUnlocked",
-          "line": 49
+          "line": 47
         },
         {
           "name": "requireRole",
-          "line": 54
+          "line": 52
         }
       ],
       "exports": [
@@ -31738,11 +31525,11 @@
         },
         {
           "name": "requireUnlocked",
-          "line": 49
+          "line": 47
         },
         {
           "name": "requireRole",
-          "line": 54
+          "line": 52
         }
       ],
       "referencedBy": [
@@ -32342,57 +32129,6 @@
         "server/src/controllers/return.controller.js",
         "server/src/modules/pos/checkoutExchange.js",
         "server/tests/invoice-actions.test.mjs"
-      ]
-    },
-    {
-      "path": "server/src/shared/utils/invoiceUid.js",
-      "area": "server",
-      "bytes": 568,
-      "tracked": false,
-      "kind": "code",
-      "lines": 15,
-      "definitions": [
-        {
-          "name": "COMPANY_CODE",
-          "line": 1
-        },
-        {
-          "name": "INVOICE_PREFIX",
-          "line": 2
-        },
-        {
-          "name": "MAX_INVOICE_SEQUENCE",
-          "line": 3
-        },
-        {
-          "name": "formatInvoiceUid",
-          "line": 5
-        },
-        {
-          "name": "normalizeInvoiceUid",
-          "line": 10
-        }
-      ],
-      "exports": [
-        {
-          "name": "MAX_INVOICE_SEQUENCE",
-          "line": 3
-        },
-        {
-          "name": "formatInvoiceUid",
-          "line": 5
-        },
-        {
-          "name": "normalizeInvoiceUid",
-          "line": 10
-        }
-      ],
-      "referencedBy": [
-        "server/src/database/migrations/020_unify_invoice_uids.js",
-        "server/src/models/sale.model.js",
-        "server/src/modules/sync/cloudClient.js",
-        "server/src/modules/sync/eventMappers.js",
-        "server/src/modules/sync/syncApply.js"
       ]
     },
     {
@@ -33465,112 +33201,6 @@
       ]
     },
     {
-      "path": "server/tests/invoice-uid.test.mjs",
-      "area": "server",
-      "tracked": false,
-      "kind": "code",
-      "bytes": 4650,
-      "lines": 91,
-      "imports": [
-        {
-          "specifier": "node:assert/strict",
-          "line": 1
-        },
-        {
-          "specifier": "node:crypto",
-          "line": 2
-        },
-        {
-          "specifier": "node:events",
-          "line": 3
-        },
-        {
-          "specifier": "node:fs",
-          "line": 4
-        },
-        {
-          "specifier": "node:http",
-          "line": 5
-        },
-        {
-          "specifier": "node:os",
-          "line": 6
-        },
-        {
-          "specifier": "node:path",
-          "line": 7
-        },
-        {
-          "specifier": "node:test",
-          "line": 8
-        },
-        {
-          "specifier": "../src/database/migrate.js",
-          "line": 12,
-          "target": "server/src/database/migrate.js"
-        },
-        {
-          "specifier": "../src/config/database.js",
-          "line": 13,
-          "target": "server/src/config/database.js"
-        },
-        {
-          "specifier": "../src/models/sale.model.js",
-          "line": 14,
-          "target": "server/src/models/sale.model.js"
-        },
-        {
-          "specifier": "../src/modules/sync/eventMappers.js",
-          "line": 15,
-          "target": "server/src/modules/sync/eventMappers.js"
-        },
-        {
-          "specifier": "../src/modules/sync/cloudClient.js",
-          "line": 16,
-          "target": "server/src/modules/sync/cloudClient.js"
-        },
-        {
-          "specifier": "../src/modules/sync/syncApply.js",
-          "line": 17,
-          "target": "server/src/modules/sync/syncApply.js"
-        },
-        {
-          "specifier": "../src/models/syncMeta.model.js",
-          "line": 18,
-          "target": "server/src/models/syncMeta.model.js"
-        },
-        {
-          "specifier": "../src/database/migrations/021_canonical_invoice_outbox.js",
-          "line": 19,
-          "target": "server/src/database/migrations/021_canonical_invoice_outbox.js"
-        }
-      ],
-      "definitions": [
-        {
-          "name": "directory",
-          "line": 10
-        },
-        {
-          "name": "db",
-          "line": 22
-        }
-      ],
-      "tests": [
-        {
-          "name": "a fresh database starts at 00001 and deleting an issued invoice does not rewind the counter",
-          "line": 29
-        },
-        {
-          "name": "existing outbox retries keep their delivery status and get matching opaque cutover keys",
-          "line": 43
-        },
-        {
-          "name": "the Cloud HTTP receiver gets one invoice identifier per sale or refund and legacy requests are blocked",
-          "line": 57
-        }
-      ]
-    },
-    {
       "path": "server/tests/pricing-consistency.test.mjs",
       "area": "server",
       "bytes": 3634,
@@ -33667,7 +33297,7 @@
     {
       "path": "server/tests/sale-event-subtotal.test.mjs",
       "area": "server",
-      "bytes": 823,
+      "bytes": 815,
       "tracked": true,
       "kind": "code",
       "lines": 18,
