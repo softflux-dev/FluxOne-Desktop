@@ -5,18 +5,18 @@
     "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1811,
-    "projectFiles": 601,
+    "files": 1818,
+    "projectFiles": 608,
     "counts": {
       "git-metadata": 1210,
-      "text": 31,
+      "text": 32,
       "build-artifact": 256,
       "local-environment": 2,
-      "code": 268,
+      "code": 270,
       "lockfile": 4,
       "asset": 3,
       "sqlite-artifact": 16,
-      "sql": 20,
+      "sql": 24,
       "workspace-index": 1
     },
     "excluded": [
@@ -70,7 +70,8 @@
         "server/src/config/database.js",
         "server/src/database/migrate.js",
         "server/src/database/migrations/018_store_profile_logo.sql",
-        "server/src/database/migrations/019_product_display_id.sql"
+        "server/src/database/migrations/019_product_display_id.sql",
+        "server/src/database/migrations/025_store_company_prefix.sql"
       ]
     },
     {
@@ -101,6 +102,7 @@
       "paths": [
         "client/src/pages/cashier/invoices/InvoicesPage.jsx",
         "client/src/pages/cashier/invoices/InvoiceDetailPage.jsx",
+        "docs/uid-company-code-notes.md",
         "client/src/lib/invoiceActions.js",
         "client/src/components/feature/print/usePrintSlip.js",
         "client/src/lib/desktop.js",
@@ -137,6 +139,7 @@
         "server/src/modules/sync/cloudClient.js",
         "server/src/modules/sync/pushListener.js",
         "server/src/modules/sync/syncApply.js",
+        "server/src/models/store.model.js",
         "server/src/modules/sync/outboxHooks.js",
         "server/src/models/syncOutbox.model.js"
       ]
@@ -2812,7 +2815,7 @@
       "path": "docs",
       "parent": ".",
       "directories": 0,
-      "files": 0
+      "files": 1
     },
     {
       "path": "electron",
@@ -3136,7 +3139,7 @@
       "path": "server/src/database/migrations",
       "parent": "server/src/database",
       "directories": 0,
-      "files": 19
+      "files": 25
     },
     {
       "path": "server/src/lib",
@@ -20859,6 +20862,14 @@
       "kind": "build-artifact"
     },
     {
+      "path": "docs/uid-company-code-notes.md",
+      "area": "docs",
+      "bytes": 10105,
+      "tracked": false,
+      "kind": "text",
+      "lines": 47
+    },
+    {
       "path": "electron/config/env.production.json",
       "area": "electron",
       "bytes": 81,
@@ -27046,6 +27057,66 @@
           "operation": "ALTER TABLE",
           "name": "products",
           "line": 2
+        }
+      ]
+    },
+    {
+      "path": "server/src/database/migrations/020_unify_invoice_uids.js",
+      "area": "server",
+      "bytes": 4410,
+      "tracked": true,
+      "kind": "code",
+      "lines": 88
+    },
+    {
+      "path": "server/src/database/migrations/021_canonical_invoice_outbox.js",
+      "area": "server",
+      "bytes": 1616,
+      "tracked": true,
+      "kind": "code",
+      "lines": 27
+    },
+    {
+      "path": "server/src/database/migrations/022_cashier_management.sql",
+      "area": "server",
+      "bytes": 310,
+      "tracked": true,
+      "kind": "sql",
+      "lines": 5
+    },
+    {
+      "path": "server/src/database/migrations/023_branch_staff_roster.sql",
+      "area": "server",
+      "bytes": 99,
+      "tracked": true,
+      "kind": "sql",
+      "lines": 4
+    },
+    {
+      "path": "server/src/database/migrations/024_product_display_id.sql",
+      "area": "server",
+      "bytes": 101,
+      "tracked": true,
+      "kind": "sql",
+      "lines": 2
+    },
+    {
+      "path": "server/src/database/migrations/025_store_company_prefix.sql",
+      "area": "server",
+      "bytes": 305,
+      "tracked": false,
+      "kind": "sql",
+      "lines": 5,
+      "schemaObjects": [
+        {
+          "operation": "ALTER TABLE",
+          "name": "store_profile",
+          "line": 2
+        },
+        {
+          "operation": "ALTER TABLE",
+          "name": "store_profile",
+          "line": 4
         }
       ]
     },

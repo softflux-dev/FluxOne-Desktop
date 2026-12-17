@@ -19,6 +19,7 @@ import {
 } from './mappers.js';
 import { isBcryptPasswordHash } from '../../shared/utils/passwordHash.js';
 import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
+import { isUuid } from './syncErrorCodes.js';
 
 export function runApplyTransaction(fn) {
   return connectDb().transaction(fn)();
@@ -152,10 +153,10 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
       snapshot.products
     );
     counts.counters = applyCounters(db, snapshot.counters);
-    applyStoreProfile(db, snapshot.company, snapshot.branch, snapshot.policies);
+    const tenantId = snapshot.tenant?.id ?? snapshot.tenant?.tenantId ?? null;
+    applyStoreProfile(db, snapshot.company, snapshot.branch, snapshot.policies, tenantId);
     counts.notifications = applyCloudNotifications(db, snapshot.notifications);
 
-    const tenantId = snapshot.tenant?.id ?? snapshot.tenant?.tenantId ?? null;
     const branchId = snapshot.branch?.id ?? snapshot.branch?.branchId ?? null;
     const pullAt = new Date().toISOString();
     // Prefer cloud syncVersion as delta cursor
@@ -673,7 +674,7 @@ function applyOffers(db, offers = [], { offersProvided = false } = {}) {
   return count;
 }
 
-function applyStoreProfile(db, company, branch = null, policies = null) {
+function applyStoreProfile(db, company, branch, policies, tenantId) {
   const companyWithPolicies =
     company && typeof company === 'object'
       ? {
@@ -748,6 +749,17 @@ function applyStoreProfile(db, company, branch = null, policies = null) {
     logoUrl: profile.logoUrl ?? null,
     applyFooter,
   });
+
+  if (!profile.companyPrefix || !isUuid(tenantId)) return;
+  const prefixTenantId = tenantId.trim().toLowerCase();
+  const configuredTenantId = syncMetaModel.getSyncMeta()?.tenantId;
+  if (configuredTenantId && configuredTenantId.trim().toLowerCase() !== prefixTenantId) return;
+
+  db.prepare(`
+    UPDATE store_profile
+    SET company_prefix = @companyPrefix, company_prefix_tenant_id = @tenantId
+    WHERE id = 'store' AND company_prefix_tenant_id IS NOT @tenantId
+  `).run({ companyPrefix: profile.companyPrefix, tenantId: prefixTenantId });
 }
 
 const INVOICE_TYPES = new Set(['Sale', 'Return', 'Exchange']);

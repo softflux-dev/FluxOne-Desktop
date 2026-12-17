@@ -475,6 +475,7 @@ export function mapCompanyToStoreProfile(company = {}, branch = null) {
   if (!hasCompany && !hasBranch) return null;
 
   const companyName = hasCompany ? (company.name ?? null) : null;
+  const companyPrefix = hasCompany ? company.companyPrefix : null;
   const branchName = hasBranch
     ? (branch.name ?? branch.branchName ?? branch.branch_name ?? null)
     : null;
@@ -523,6 +524,9 @@ export function mapCompanyToStoreProfile(company = {}, branch = null) {
 
   return {
     name: companyName || branchName || null,
+    companyPrefix: typeof companyPrefix === 'string' && /^[A-Z]{3}$/.test(companyPrefix)
+      ? companyPrefix
+      : null,
      branch: branchName || null,
     // POS Invoice Details "Branch" ↔ contactEmail
     contactEmail: branchName || companyEmail || null,

@@ -38,6 +38,18 @@ export function getProfile() {
   return db.prepare(PROFILE_SELECT).get() || null;
 }
 
+export function getCompanyPrefix() {
+  const db = connectDb();
+  const row = db.prepare(`
+    SELECT profile.company_prefix AS companyPrefix
+    FROM store_profile profile
+    JOIN sync_meta meta ON meta.id = 1
+      AND profile.company_prefix_tenant_id = LOWER(TRIM(meta.tenant_id))
+    WHERE profile.id = 'store'
+  `).get();
+  return row?.companyPrefix ?? null;
+}
+
 export function updateProfile(fields) {
   ensureProfile();
   const db = connectDb();
