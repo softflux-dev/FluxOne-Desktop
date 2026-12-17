@@ -1,5 +1,29 @@
 import { toStoreTime } from '@/api/result'
 
+export function normalizeInvoiceUid(value) {
+  const id = typeof value === 'string' ? value.trim() : ''
+  return /^[A-Za-z0-9]{8}$/.test(id) ? id.toUpperCase() : null
+}
+
+export function legacyReceiptReference(value) {
+  const reference = String(value ?? '').trim().toUpperCase()
+  if (/^[A-Z]{3}-SAL-\d{5}$/.test(reference)) return reference
+  const match = /^INV-0*([1-9]\d{0,4})$/.exec(reference)
+  // Migration 020 converted older INV receipts to the historical FLX series.
+  return match ? `FLX-SAL-${match[1].padStart(5, '0')}` : null
+}
+
+export function mapInvoiceIdentifiers(invoice = {}, print = {}) {
+  const rawUid = invoice.invoiceUid ?? invoice.invoiceId ?? print.invoiceId ?? normalizeInvoiceUid(invoice.id)
+  const invoiceUid = normalizeInvoiceUid(rawUid) ?? rawUid ?? null
+  return {
+    id: invoiceUid,
+    invoiceUid,
+    saleNumber: invoice.saleNumber ?? print.saleNumber ?? null,
+    originalInvoiceId: normalizeInvoiceUid(invoice.originalInvoiceId ?? print.originalInvoiceId),
+  }
+}
+
 // API store_profile → ReceiptSlip fields.
 // Accepts either API keys (contactPhone, warningMessage) or UI keys (phone, warning).
 export function normalizeStoreForSlip(store) {
@@ -92,7 +116,7 @@ export function mapInvoiceListRow(row) {
         ? row.items.map((i) => i.name).filter(Boolean).join(', ')
         : ''
   return {
-    id: row.id,
+    ...mapInvoiceIdentifiers(row),
     createdAt: toStoreTime(row.createdAt),
     itemCount: Number(row.itemCount) || 0,
     itemsSummary,
@@ -132,6 +156,7 @@ export function mapInvoiceItem(item) {
     tax: Number(item.tax) || 0,
     lineTotal: Number(item.lineTotal) || 0,
     returned: Boolean(item.isReturned || item.returned),
+    originalItemId: item.originalItemId ?? null,
   }
 }
 
@@ -149,7 +174,9 @@ export function mapInvoiceDetail(data) {
   }))
 
   return {
-    id: invoice.id,
+    ...mapInvoiceIdentifiers(invoice),
+    parentInvoice: data.parentInvoice ? mapInvoiceListRow(data.parentInvoice) : null,
+    childInvoices: (data.childInvoices || []).map(mapInvoiceListRow).filter(Boolean),
     createdAt: toStoreTime(invoice.createdAt),
     itemCount: Number(invoice.itemCount) || items.length,
     items,
@@ -266,7 +293,7 @@ export function mapInvoicePrint(data, { cashierName, cashierId } = {}) {
   ) || 0
 
   return {
-    id: print.invoiceId || invoice.id,
+    ...mapInvoiceIdentifiers(invoice, print),
     createdAt: toStoreTime(print.createdAt || invoice.createdAt),
     cashier: cashierName || 'Cashier',
     cashierId: cashierId || invoice.employeeId || '',
@@ -327,6 +354,8 @@ export function mapReturnSlip(data) {
 export function mapExchangeEvents(events = []) {
   return events.map((e) => ({
     id: e.id,
+    invoiceUid: normalizeInvoiceUid(e.invoiceId),
+    saleNumber: e.saleNumber ?? null,
     at: toStoreTime(e.createdAt),
     net: Number(e.netDue) || 0,
     exchangedCredit: Number(e.exchangedCredit) || 0,
@@ -363,7 +392,7 @@ export function buildInvoiceListParams({
 } = {}) {
   const params = {}
   const query = (q || '').trim()
-  if (query) params.q = query
+  if (query) params.q = legacyReceiptReference(query) ?? query
   if (day) params.date = day
   let tf = hourToApiTime(hourFrom)
   let tt = hourToApiTime(hourTo)

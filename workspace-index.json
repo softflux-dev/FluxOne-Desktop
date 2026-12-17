@@ -5,18 +5,18 @@
     "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1818,
-    "projectFiles": 608,
+    "files": 1823,
+    "projectFiles": 613,
     "counts": {
       "git-metadata": 1210,
       "text": 32,
       "build-artifact": 256,
       "local-environment": 2,
-      "code": 270,
+      "code": 274,
       "lockfile": 4,
       "asset": 3,
       "sqlite-artifact": 16,
-      "sql": 24,
+      "sql": 25,
       "workspace-index": 1
     },
     "excluded": [
@@ -71,7 +71,9 @@
         "server/src/database/migrate.js",
         "server/src/database/migrations/018_store_profile_logo.sql",
         "server/src/database/migrations/019_product_display_id.sql",
-        "server/src/database/migrations/025_store_company_prefix.sql"
+        "server/src/database/migrations/025_store_company_prefix.sql",
+        "server/src/database/migrations/026_invoice_documents.js",
+        "server/src/database/migrations/027_shared_sale_numbers.sql"
       ]
     },
     {
@@ -102,6 +104,7 @@
       "paths": [
         "client/src/pages/cashier/invoices/InvoicesPage.jsx",
         "client/src/pages/cashier/invoices/InvoiceDetailPage.jsx",
+        "client/src/components/feature/invoices/InvoiceIdentifiers.jsx",
         "docs/uid-company-code-notes.md",
         "client/src/lib/invoiceActions.js",
         "client/src/components/feature/print/usePrintSlip.js",
@@ -502,7 +505,9 @@
     "server/test/admin.model.test.js",
     "server/tests/currency-text.test.mjs",
     "server/tests/invoice-actions.test.mjs",
+    "server/tests/invoice-documents.test.mjs",
     "server/tests/invoice-list-order.test.mjs",
+    "server/tests/invoice-uid.test.mjs",
     "server/tests/pricing-consistency.test.mjs",
     "server/tests/sale-event-subtotal.test.mjs"
   ],
@@ -2575,7 +2580,7 @@
       "path": "client/src/components/feature/invoices",
       "parent": "client/src/components/feature",
       "directories": 0,
-      "files": 5
+      "files": 6
     },
     {
       "path": "client/src/components/feature/pos",
@@ -3139,7 +3144,7 @@
       "path": "server/src/database/migrations",
       "parent": "server/src/database",
       "directories": 0,
-      "files": 25
+      "files": 27
     },
     {
       "path": "server/src/lib",
@@ -3211,7 +3216,7 @@
       "path": "server/tests",
       "parent": "server",
       "directories": 0,
-      "files": 5
+      "files": 7
     }
   ],
   "files": [
@@ -11050,6 +11055,14 @@
       "referencedBy": [
         "client/src/pages/cashier/invoices/InvoicesPage.jsx"
       ]
+    },
+    {
+      "path": "client/src/components/feature/invoices/InvoiceIdentifiers.jsx",
+      "area": "client",
+      "bytes": 2397,
+      "tracked": false,
+      "kind": "code",
+      "lines": 68
     },
     {
       "path": "client/src/components/feature/invoices/InvoiceStats.jsx",
@@ -27121,6 +27134,22 @@
       ]
     },
     {
+      "path": "server/src/database/migrations/026_invoice_documents.js",
+      "area": "server",
+      "bytes": 1890,
+      "tracked": false,
+      "kind": "code",
+      "lines": 40
+    },
+    {
+      "path": "server/src/database/migrations/027_shared_sale_numbers.sql",
+      "area": "server",
+      "bytes": 993,
+      "tracked": false,
+      "kind": "sql",
+      "lines": 20
+    },
+    {
       "path": "server/src/database/seed.js",
       "area": "server",
       "bytes": 808,
@@ -33207,6 +33236,14 @@
       ]
     },
     {
+      "path": "server/tests/invoice-documents.test.mjs",
+      "area": "server",
+      "bytes": 15917,
+      "tracked": false,
+      "kind": "code",
+      "lines": 260
+    },
+    {
       "path": "server/tests/invoice-list-order.test.mjs",
       "area": "server",
       "bytes": 1543,
@@ -33270,6 +33307,14 @@
           "line": 22
         }
       ]
+    },
+    {
+      "path": "server/tests/invoice-uid.test.mjs",
+      "area": "server",
+      "bytes": 5645,
+      "tracked": true,
+      "kind": "code",
+      "lines": 103
     },
     {
       "path": "server/tests/pricing-consistency.test.mjs",

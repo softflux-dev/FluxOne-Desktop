@@ -31,7 +31,7 @@ const HOUR_KEY = {
  * Filter invoices — search ID, date, time from/to, type.
  * Empty date (dd/mm/yyyy) means all invoices.
  */
-export default function InvoiceFilters({ filters, onChange }) {
+export default function InvoiceFilters({ filters, onChange, onSubmitReference }) {
   const { t } = useTranslation()
   const set = (key, value) => onChange({ ...filters, [key]: value })
   const hasFilters = Object.values(filters).some(Boolean)
@@ -42,6 +42,12 @@ export default function InvoiceFilters({ filters, onChange }) {
         <Input
           value={filters.q}
           onChange={(e) => set('q', e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            onSubmitReference(e.currentTarget.value)
+          }}
+          aria-label={t('invoices.searchPlaceholder')}
           placeholder={t('invoices.searchPlaceholder')}
           className="h-10 min-w-[200px] flex-1 bg-background"
         />

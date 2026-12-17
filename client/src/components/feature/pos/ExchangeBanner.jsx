@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { usePos } from '@/context/PosContext'
 import { useSaleTabs } from '@/hooks/useSaleTabs'
-import { useInvoiceActions } from '@/hooks/useInvoiceActions'
+import { useInvoice, useInvoiceActions } from '@/hooks/useInvoiceActions'
 import { useCheckout } from '@/hooks/useCheckout'
 import { formatMoney } from '@/lib/formatCurrency'
 import { Button } from '@/components/ui/button'
+import { InvoiceIdentifiers } from '@/components/feature/invoices/InvoiceIdentifiers'
 
 /**
  * Exchange banner — given (original) lines only; cart stays replacements.
@@ -21,12 +22,13 @@ export default function ExchangeBanner() {
   const [busyLineId, setBusyLineId] = useState(null)
 
   const mode = activeTab?.exchangeMode
+  const { invoice: sourceInvoice } = useInvoice(mode?.invoiceUid)
   if (!mode) return null
 
   const given = mode.given || []
   // Derive credit from remaining given lines — never trust a stored value that can go stale
   const exchangeCredit = given.reduce(
-    (s, line) => s + Number(line.lineTotal || line.unitPrice * line.qty || 0),
+    (s, line) => s + Number(line.lineTotal ?? line.unitPrice * line.qty),
     0,
   )
   const busy = isDeleting || isCreating || isStartingExchange || Boolean(busyLineId)
@@ -38,7 +40,7 @@ export default function ExchangeBanner() {
   }
 
   const handleEdit = async () => {
-    const result = await loadInvoice(mode.invoiceId)
+    const result = await loadInvoice(mode.invoiceUid)
     if (!result.success) {
       toast.error(result.error)
       return
@@ -59,7 +61,7 @@ export default function ExchangeBanner() {
     }
     setBusyLineId(lineId)
     try {
-      const result = await startExchange(mode.invoiceId, nextIds)
+      const result = await startExchange(mode.invoiceUid, nextIds)
       if (!result.success) toast.error(result.error)
       else await refetchTotals?.()
     } finally {
@@ -78,11 +80,11 @@ export default function ExchangeBanner() {
             <span className="mx-2 text-amber-700/80 dark:text-amber-200/70">·</span>
             <span className="text-foreground dark:text-amber-100/90">
               {t('exchangeBanner.invoiceCredit', {
-                invoiceId: mode.invoiceId,
                 credit: formatMoney(exchangeCredit),
               })}
             </span>
           </div>
+          <InvoiceIdentifiers invoice={sourceInvoice || mode} />
           {given.length > 0 ? (
             <ul className="space-y-1 text-xs text-amber-900/90 dark:text-amber-100/80">
               {given.map((line) => (
@@ -98,7 +100,7 @@ export default function ExchangeBanner() {
                       sku: line.sku,
                       qty: line.qty,
                       amount: formatMoney(
-                        line.lineTotal || line.unitPrice * line.qty,
+                        line.lineTotal ?? line.unitPrice * line.qty,
                       ),
                     })}
                   </span>

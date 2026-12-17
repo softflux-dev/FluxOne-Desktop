@@ -11,10 +11,10 @@ const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fluxone-invoice-uid-'))
 process.env.SQLITE_PATH = path.join(directory, 'test.db');
 const { migrate } = await import('../src/database/migrate.js');
 const { connectDb, closeDb } = await import('../src/config/database.js');
-const { nextInvoiceId } = await import('../src/models/sale.model.js');
+const invoiceModel = await import('../src/models/invoice.model.js');
 const { mapInvoiceToSaleEvent, mapRefundEvent } = await import('../src/modules/sync/eventMappers.js');
 const { pushEvents } = await import('../src/modules/sync/cloudClient.js');
-const { applyCloudSales } = await import('../src/modules/sync/syncApply.js');
+const { applyCloudSales, applyCatalogSnapshot } = await import('../src/modules/sync/syncApply.js');
 const { updateSyncMeta } = await import('../src/models/syncMeta.model.js');
 const { canonicalizeInvoiceOutbox } = await import('../src/database/migrations/021_canonical_invoice_outbox.js');
 
@@ -26,18 +26,30 @@ after(() => {
   fs.rmdirSync(directory);
 });
 
-test('a fresh database starts at 00001 and deleting an issued invoice does not rewind the counter', () => {
-  const first = nextInvoiceId();
-  assert.equal(first, 'FLX-SAL-00001');
-  db.prepare("INSERT INTO invoices (id, type, payment_status) VALUES (?, 'Sale', 'Paid')").run(first);
-  db.prepare('DELETE FROM invoices WHERE id = ?').run(first);
-  assert.equal(nextInvoiceId(), 'FLX-SAL-00002');
+test('sale numbers use the synced prefix and UID collision retries consume one display number', () => {
+  const row = { cashDrawerId: null, employeeId: null, type: 'Sale', paymentStatus: 'Paid',
+    itemCount: 0, subtotal: 0, discount: 0, tax: 0, total: 0, tendered: 0, changeDue: 0, netDue: 0 };
+  const insert = (generate) => invoiceModel.runTx(() => invoiceModel.insertInvoice(row, generate));
+  const pending = insert();
+  assert.match(pending.invoiceUid, /^[A-Z0-9]{8}$/);
+  assert.equal(pending.saleNumber, null);
+  applyCatalogSnapshot({ company: { companyPrefix: 'CCC' }, tenant: { id: randomUUID() } });
+  const first = insert(() => 'FIRST000');
+  assert.equal(first.saleNumber, 'CCC-SAL-00001');
+  const candidates = [first.invoiceUid, 'SECOND00'];
+  const second = insert(() => candidates.shift());
+  assert.equal(second.invoiceUid, 'SECOND00');
+  assert.equal(second.saleNumber, 'CCC-SAL-00002');
+  assert.throws(() => db.prepare('UPDATE invoices SET invoice_uid = ? WHERE id = ?').run('CHANGED0', second.id), /immutable/);
+  assert.throws(() => db.prepare(`INSERT INTO invoices (id, invoice_uid, type, payment_status)
+    VALUES ('duplicate', ?, 'Sale', 'Paid')`).run(second.invoiceUid), /UNIQUE/);
+  db.prepare('DELETE FROM invoices WHERE id = ?').run(first.id);
+  assert.equal(insert().saleNumber, 'CCC-SAL-00003');
 
   assert.equal(applyCloudSales([{ saleNumber: 'FLX-SAL-00079' }]).applied, 1);
-  db.prepare('DELETE FROM invoices WHERE id = ?').run('FLX-SAL-00079');
-  assert.equal(applyCloudSales([{ saleNumber: 'FLX-SAL-00003' }]).applied, 1);
+  assert.match(invoiceModel.findById('FLX-SAL-00079').invoiceUid, /^[A-Z0-9]{8}$/);
   assert.equal(applyCloudSales([{ saleNumber: 'INV-9000' }]).skippedInvalid, 1);
-  assert.equal(nextInvoiceId(), 'FLX-SAL-00080');
+  assert.equal(insert().saleNumber, 'CCC-SAL-00004');
 });
 
 test('existing outbox retries keep their delivery status and get matching opaque cutover keys', () => {

@@ -6,13 +6,13 @@ import {
   printInvoice,
   returnInvoice,
   selectInvoiceById,
-  selectInvoiceDetailLoading,
+  selectInvoiceDetailRequest,
   selectInvoiceExchanging,
   selectInvoiceReturning,
-  selectInvoicesError,
   startExchange,
 } from '@/rtk/features/invoices/invoicesSlice'
-import { mapInvoicePrint } from '@/lib/mapInvoice'
+import { mapInvoicePrint, normalizeInvoiceUid } from '@/lib/mapInvoice'
+import { selectInvoiceSyncRevision } from '@/rtk/features/sync/syncSlice'
 import { toResultError } from '@/api/result'
 import { usePos } from '@/context/PosContext'
 import { useAuth } from '@/context/AuthContext'
@@ -20,22 +20,23 @@ import i18n from '@/i18n'
 
 export function useInvoice(invoiceId, { skip = false } = {}) {
   const dispatch = useAppDispatch()
-  const invoice = useAppSelector(selectInvoiceById(invoiceId))
-  const loading = useAppSelector(selectInvoiceDetailLoading)
-  const error = useAppSelector(selectInvoicesError)
+  const uid = normalizeInvoiceUid(invoiceId)
+  const invoice = useAppSelector(selectInvoiceById(uid))
+  const request = useAppSelector(selectInvoiceDetailRequest(uid))
+  const syncRevision = useAppSelector(selectInvoiceSyncRevision)
 
   useEffect(() => {
-    if (skip || !invoiceId) return
-    dispatch(fetchInvoice(invoiceId))
-  }, [skip, invoiceId, dispatch])
+    if (skip || !uid) return
+    dispatch(fetchInvoice(uid))
+  }, [skip, uid, syncRevision, dispatch])
 
   return {
     invoice: invoice || null,
-    isLoading: loading,
-    isError: Boolean(error) && !invoice,
-    error: error ? toResultError({ message: error }) : null,
+    isLoading: !skip && Boolean(uid && (request?.loading || (!invoice && !request))),
+    isError: Boolean(request?.error) && !invoice,
+    error: request?.error ? toResultError({ message: request.error }) : null,
     refetch: () =>
-      invoiceId ? dispatch(fetchInvoice(invoiceId)) : undefined,
+      uid ? dispatch(fetchInvoice(uid)) : undefined,
   }
 }
 

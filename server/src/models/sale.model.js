@@ -6,7 +6,6 @@ import { connectDb } from '../config/database.js';
 import { priceBreakdown } from '../lib/priceMath.js';
 import { ERROR_CODE } from '../config/constants.js';
 import { getProductTaxes as catalogGetProductTaxes } from './catalog.model.js';
-import { formatInvoiceUid, MAX_INVOICE_SEQUENCE } from '../shared/utils/invoiceUid.js';
 
 const TAB_FIELDS = `
   id,
@@ -17,6 +16,7 @@ const TAB_FIELDS = `
   status,
   mode,
   exchange_invoice_id AS exchangeInvoiceId,
+  (SELECT invoice_uid FROM invoices WHERE id = sale_tabs.exchange_invoice_id) AS exchangeInvoiceUid,
   exchanged_credit AS exchangedCredit,
   exchanged_fingerprint AS exchangedFingerprint,
   exchanged_item_ids AS exchangedItemIds
@@ -356,20 +356,6 @@ export function computeTotals(items) {
   };
 }
 
-export function nextInvoiceId() {
-  const counter = connectDb().prepare(`
-    UPDATE id_counters SET last_value = last_value + 1
-    WHERE name = 'invoice' AND last_value >= 0 AND last_value < ?
-    RETURNING last_value AS sequence
-  `).get(MAX_INVOICE_SEQUENCE);
-  if (!counter) {
-    const err = new Error('Invoice UID counter is missing or exhausted.');
-    err.statusCode = 409;
-    throw err;
-  }
-  return formatInvoiceUid(counter.sequence);
-}
-
 export function assertAndDecrementStock(productId, qty) {
   const db = connectDb();
   const row = db
@@ -413,46 +399,6 @@ export function markTabCheckedOut(tabId) {
   ).run(tabId);
 }
 
-export function insertSaleInvoice(row) {
-  const db = connectDb();
-  db.prepare(
-    `
-    INSERT INTO invoices (
-      id, cash_drawer_id, employee_id, type, payment_status,
-      item_count, subtotal, discount, tax, total, tendered, change_due, net_due
-    ) VALUES (
-      @id, @cashDrawerId, @employeeId, @type, @paymentStatus,
-      @itemCount, @subtotal, @discount, @tax, @total, @tendered, @changeDue, @netDue
-    )
-  `
-  ).run(row);
-}
-
-export function insertSaleInvoiceItem(row) {
-  const db = connectDb();
-  db.prepare(
-    `
-    INSERT INTO invoice_items (
-      id, invoice_id, product_id, sku, name, variant_label, qty,
-      unit_price, discount, tax, line_total, is_returned
-    ) VALUES (
-      @id, @invoiceId, @productId, @sku, @name, @variantLabel, @qty,
-      @unitPrice, @discount, @tax, @lineTotal, 0
-    )
-  `
-  ).run(row);
-}
-
-export function insertSaleInvoiceTax(row) {
-  const db = connectDb();
-  db.prepare(
-    `
-    INSERT INTO invoice_taxes (id, invoice_id, tax_rule_id, name, rate, amount)
-    VALUES (@id, @invoiceId, @taxRuleId, @name, @rate, @amount)
-  `
-  ).run(row);
-}
-
 export function insertSaleCashMovement(row) {
   const db = connectDb();
   db.prepare(
@@ -471,63 +417,4 @@ export function insertSaleInventory(row) {
     VALUES (@id, @productId, @qtyDelta, @reason, @invoiceId)
   `
   ).run(row);
-}
-
-export function getStoreProfile() {
-  const db = connectDb();
-  return (
-    db
-      .prepare(
-        `
-      SELECT name, contact_phone AS contactPhone, contact_email AS contactEmail,
-             address, logo_url AS logoUrl, warning_message AS warningMessage,
-             return_instructions AS returnInstructions, currency
-      FROM store_profile WHERE id = 'store'
-    `
-      )
-      .get() || null
-  );
-}
-
-export function getInvoiceBundle(invoiceId) {
-  const db = connectDb();
-  const invoice = db
-    .prepare(
-      `
-    SELECT id, cash_drawer_id AS cashDrawerId, employee_id AS employeeId,
-           type, payment_status AS paymentStatus, item_count AS itemCount,
-           subtotal, discount, tax, total, tendered, change_due AS changeDue,
-           net_due AS netDue, created_at AS createdAt
-    FROM invoices WHERE id = ?
-  `
-    )
-    .get(invoiceId);
-  if (!invoice) return null;
-  const items = db
-    .prepare(
-      `
-    SELECT ii.id, ii.product_id AS productId, ii.sku, ii.name, ii.qty,
-           ii.unit_price AS unitPrice, ii.discount, ii.tax, ii.line_total AS lineTotal,
-           ii.is_returned AS isReturned,
-           p.variant_label AS variantLabel
-    FROM invoice_items ii
-    LEFT JOIN products p ON p.id = ii.product_id
-    WHERE ii.invoice_id = ? ORDER BY ii.rowid ASC
-  `
-    )
-    .all(invoiceId);
-  const taxes = db
-    .prepare(
-      `
-    SELECT id, tax_rule_id AS taxRuleId, name, rate, amount
-    FROM invoice_taxes WHERE invoice_id = ?
-  `
-    )
-    .all(invoiceId);
-  return {
-    invoice,
-    items,
-    taxes,
-    store: getStoreProfile(),
-  };
 }

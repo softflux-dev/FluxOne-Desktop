@@ -18,8 +18,9 @@ import {
   splitCloudCategories,
 } from './mappers.js';
 import { isBcryptPasswordHash } from '../../shared/utils/passwordHash.js';
-import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
+import { isInvoiceUid, isPublicInvoiceId, isSaleNumber, withFreshInvoiceUid } from '../../shared/utils/invoiceUid.js';
 import { isUuid } from './syncErrorCodes.js';
+import { getCompanyPrefix } from '../../models/store.model.js';
 
 export function runApplyTransaction(fn) {
   return connectDb().transaction(fn)();
@@ -798,7 +799,7 @@ function num(value, fallback = 0) {
 function readOutboxInvoiceKey(payloadText) {
   try {
     const payload = typeof payloadText === 'string' ? JSON.parse(payloadText) : payloadText;
-    return payload?.saleNumber ?? null;
+    return payload?.invoiceId ?? payload?.saleNumber ?? null;
   } catch {
     return null;
   }
@@ -814,18 +815,19 @@ function collectPendingStockDeltas(db) {
     .all();
   const deltas = new Map();
   for (const row of rows) {
-    let lines = [];
+    let payload;
     try {
-      const payload = JSON.parse(row.payload);
-      lines = payload?.lines ?? payload?.items ?? [];
+      payload = JSON.parse(row.payload);
     } catch {
       continue;
     }
     const sign = row.eventType === 'refund' ? 1 : -1;
-    for (const line of Array.isArray(lines) ? lines : []) {
-      const id = line?.productId ?? line?.product_id;
-      const qty = Number(line?.quantity ?? line?.qty) || 0;
-      if (id && qty) deltas.set(id, (deltas.get(id) || 0) + sign * qty);
+    for (const [lines, direction] of [[payload?.lines ?? payload?.items, sign], [payload?.returnedLines, 1]]) {
+      for (const line of Array.isArray(lines) ? lines : []) {
+        const id = line?.productId ?? line?.product_id;
+        const qty = Number(line?.quantity ?? line?.qty) || 0;
+        if (id && qty) deltas.set(id, (deltas.get(id) || 0) + direction * qty);
+      }
     }
   }
   return deltas;
@@ -850,18 +852,20 @@ function collectPendingOutboxInvoiceKeys(db) {
   return keys;
 }
 
-function findLocalInvoice(db, saleNumber, saleId) {
-  if (saleNumber) {
+function findLocalInvoice(db, invoiceUid, legacyNumber, saleId) {
+  const publicOrLegacyId = invoiceUid ?? legacyNumber;
+  if (publicOrLegacyId) {
     const byId = db
       .prepare(
         `
-        SELECT id, cloud_sale_id AS cloudSaleId, cloud_synced_at AS cloudSyncedAt
+        SELECT id, invoice_uid AS invoiceUid, cloud_sale_id AS cloudSaleId,
+               parent_invoice_uid AS parentInvoiceUid, sale_number AS saleNumber
         FROM invoices
-        WHERE id = ?
+        WHERE ${invoiceUid ? 'invoice_uid' : 'id'} = ?
         LIMIT 1
       `
       )
-      .get(saleNumber);
+      .get(publicOrLegacyId);
     if (byId) return byId;
   }
   if (saleId) {
@@ -869,7 +873,7 @@ function findLocalInvoice(db, saleNumber, saleId) {
       db
         .prepare(
           `
-          SELECT id, cloud_sale_id AS cloudSaleId, cloud_synced_at AS cloudSyncedAt
+          SELECT id, invoice_uid AS invoiceUid, cloud_sale_id AS cloudSaleId
           FROM invoices
           WHERE cloud_sale_id = ?
           LIMIT 1
@@ -895,23 +899,39 @@ function resolveProductId(db, productId) {
   return row?.id ?? null;
 }
 
-function resolveOriginalInvoiceId(db, originalSaleNumber) {
-  if (!originalSaleNumber) return null;
-  const row = db
-    .prepare(`SELECT id FROM invoices WHERE id = ? LIMIT 1`)
-    .get(originalSaleNumber);
-  return row?.id ?? null;
-}
-
-function upsertInvoiceFromCloud(db, sale, saleNumber) {
+function upsertInvoiceFromCloud(db, sale, local, isDocument) {
   const saleId = sale.saleId ?? sale.sale_id ?? null;
-  if (!saleNumber) return false;
+  const id = local?.id ?? (isDocument ? randomUUID() : sale.saleNumber);
+  const originalKey = isDocument ? sale.originalInvoiceId : sale.originalSaleNumber;
+  const original = originalKey
+    ? findLocalInvoice(db, isDocument ? originalKey : null, isDocument ? null : originalKey, null)
+    : null;
+  if (isDocument && originalKey && !original) return false;
+  const root = original?.parentInvoiceUid
+    ? findLocalInvoice(db, original.parentInvoiceUid, null, null)
+    : original;
+  const saleNumber = root ? root.saleNumber : sale.saleNumber ?? null;
 
-  const type = normalizeInvoiceType(sale.type);
+  if (isDocument && local) {
+    // The body of an issued invoice is historical. A matching pull can finalize its display number.
+    db.prepare(`UPDATE invoices SET sale_number = CASE
+        WHEN document_kind = 'sale' AND parent_invoice_uid IS NULL THEN COALESCE(?, sale_number)
+        ELSE sale_number END,
+      cloud_sale_id = COALESCE(?, cloud_sale_id), cloud_synced_at = datetime('now') WHERE id = ?`)
+      .run(saleNumber, saleId, id);
+    return true;
+  }
+
+  const type = normalizeInvoiceType(sale.documentKind ?? sale.type);
   const paymentStatus = normalizePaymentStatus(sale.paymentStatus ?? sale.payment_status, type);
-  const items = Array.isArray(sale.items) ? sale.items : [];
+  const items = Array.isArray(sale.items) ? [...sale.items] : [];
+  if (isDocument && type === 'Exchange' && Array.isArray(sale.returnedLines)) {
+    const itemIds = new Set(items.map((line) => line.invoiceItemId ?? line.id).filter(Boolean));
+    items.push(...sale.returnedLines.filter((line) => !itemIds.has(line.invoiceItemId ?? line.id))
+      .map((line) => ({ ...line, isReturned: true })));
+  }
   const remainingLines = items.filter((item) => !(item.isReturned || item.is_returned));
-  const itemCount = remainingLines.length;
+  const itemCount = type === 'Return' && isDocument ? items.length : remainingLines.length;
 
   const discount = num(sale.discount);
   const tax = num(sale.tax);
@@ -928,26 +948,23 @@ function upsertInvoiceFromCloud(db, sale, saleNumber) {
     .replace('T', ' ')
     .slice(0, 19);
   const employeeId = resolveEmployeeId(db, sale.cashierUserId ?? sale.cashier_user_id ?? null);
-  // Prefer null when original invoice is not restored yet (avoids FK on out-of-order sales)
-  const originalInvoiceId = resolveOriginalInvoiceId(
-    db,
-    sale.originalSaleNumber
-  );
-
-  db.prepare(
+  const insertInvoice = db.prepare(
     `
     INSERT INTO invoices (
-      id, employee_id, type, payment_status,
+      id, invoice_uid, sale_number, parent_invoice_uid, employee_id, type, payment_status,
       item_count, subtotal, discount, tax, total,
       tendered, change_due, net_due, original_invoice_id,
       created_at, cloud_synced_at, cloud_sale_id, payment_method
     ) VALUES (
-      @id, @employeeId, @type, @paymentStatus,
+      @id, @invoiceUid, @saleNumber, @parentInvoiceUid, @employeeId, @type, @paymentStatus,
       @itemCount, @subtotal, @discount, @tax, @total,
       @tendered, @changeDue, @netDue, @originalInvoiceId,
       @createdAt, datetime('now'), @cloudSaleId, 'cash'
     )
     ON CONFLICT(id) DO UPDATE SET
+      sale_number = CASE WHEN excluded.parent_invoice_uid IS NOT NULL
+        THEN excluded.sale_number ELSE invoices.sale_number END,
+      parent_invoice_uid = COALESCE(excluded.parent_invoice_uid, invoices.parent_invoice_uid),
       employee_id = excluded.employee_id,
       type = excluded.type,
       payment_status = excluded.payment_status,
@@ -964,9 +981,14 @@ function upsertInvoiceFromCloud(db, sale, saleNumber) {
       created_at = excluded.created_at,
       cloud_synced_at = datetime('now'),
       cloud_sale_id = COALESCE(excluded.cloud_sale_id, invoices.cloud_sale_id)
+    ON CONFLICT(invoice_uid) DO NOTHING
+    RETURNING id
   `
-  ).run({
-    id: saleNumber,
+  );
+  const row = {
+    id,
+    saleNumber,
+    parentInvoiceUid: root?.invoiceUid ?? null,
     employeeId,
     type,
     paymentStatus,
@@ -978,22 +1000,28 @@ function upsertInvoiceFromCloud(db, sale, saleNumber) {
     tendered,
     changeDue,
     netDue,
-    originalInvoiceId,
+    originalInvoiceId: original?.id ?? null,
     createdAt,
     cloudSaleId: saleId,
-  });
+  };
+  const knownUid = sale.invoiceId ?? local?.invoiceUid;
+  if (knownUid) {
+    if (!insertInvoice.get({ ...row, invoiceUid: knownUid })) return false;
+  } else {
+    withFreshInvoiceUid((invoiceUid) => insertInvoice.get({ ...row, invoiceUid }));
+  }
 
-  db.prepare(`DELETE FROM invoice_items WHERE invoice_id = ?`).run(saleNumber);
-  db.prepare(`DELETE FROM invoice_taxes WHERE invoice_id = ?`).run(saleNumber);
+  db.prepare(`DELETE FROM invoice_items WHERE invoice_id = ?`).run(id);
+  db.prepare(`DELETE FROM invoice_taxes WHERE invoice_id = ?`).run(id);
 
   const insertItem = db.prepare(
     `
     INSERT INTO invoice_items (
       id, invoice_id, product_id, sku, name, qty,
-      unit_price, discount, tax, line_total, is_returned
+      unit_price, discount, tax, line_total, is_returned, original_item_id
     ) VALUES (
       @id, @invoiceId, @productId, @sku, @name, @qty,
-      @unitPrice, @discount, @tax, @lineTotal, @isReturned
+      @unitPrice, @discount, @tax, @lineTotal, @isReturned, @originalItemId
     )
   `
   );
@@ -1001,10 +1029,10 @@ function upsertInvoiceFromCloud(db, sale, saleNumber) {
   for (const line of items) {
     const qty = num(line.quantity ?? line.qty, 0);
     const unitPrice = num(line.unitPrice ?? line.unit_price);
-    const lineDiscount = num(line.discount);
-    const lineTax = num(line.tax);
+    const lineDiscount = num(line.discount ?? line.discountAmount);
+    const lineTax = num(line.tax ?? line.taxAmount);
     const lineTotal = num(line.lineTotal ?? line.line_total, qty * unitPrice - lineDiscount + lineTax);
-    const isReturned = line.isReturned || line.is_returned ? 1 : 0;
+    const isReturned = (isDocument && type === 'Return') || line.isReturned || line.is_returned ? 1 : 0;
     const productId = resolveProductId(db, line.productId ?? line.product_id ?? null);
     const sku = String(line.sku ?? '');
     const name = String(line.name ?? sku ?? 'Item');
@@ -1012,7 +1040,7 @@ function upsertInvoiceFromCloud(db, sale, saleNumber) {
 
     insertItem.run({
       id: line.invoiceItemId ?? line.id ?? randomUUID(),
-      invoiceId: saleNumber,
+      invoiceId: id,
       productId,
       sku: sku || name,
       name,
@@ -1022,6 +1050,7 @@ function upsertInvoiceFromCloud(db, sale, saleNumber) {
       tax: lineTax,
       lineTotal,
       isReturned,
+      originalItemId: line.originalItemId ?? null,
     });
   }
 
@@ -1041,7 +1070,7 @@ export function applyCloudSales(rows = []) {
   // Sales before returns/exchanges so original_invoice_id FK can resolve
   const ordered = [...list].sort((a, b) => {
     const rank = (sale) => {
-      const type = String(sale?.type || 'sale').toLowerCase();
+      const type = String(sale?.documentKind ?? sale?.type ?? 'sale').toLowerCase();
       if (type === 'sale') return 0;
       if (type === 'exchange') return 1;
       return 2;
@@ -1055,33 +1084,46 @@ export function applyCloudSales(rows = []) {
     const observeSequence = db.prepare(`
       UPDATE id_counters SET last_value = MAX(last_value, ?) WHERE name = 'invoice'
     `);
+    const prefix = getCompanyPrefix();
+    const hasAdjustments = db.prepare('SELECT 1 FROM invoices WHERE original_invoice_id = ? LIMIT 1');
 
     for (const sale of ordered) {
       const saleNumber = sale?.saleNumber;
       const saleId = sale?.saleId ?? sale?.sale_id ?? null;
-      if (!isInvoiceUid(saleNumber) || (sale.originalSaleNumber != null && !isInvoiceUid(sale.originalSaleNumber))) {
+      const invoiceUid = sale?.invoiceId ?? null;
+      const isDocument = invoiceUid != null;
+      const documentKind = String(sale?.documentKind ?? sale?.type ?? 'sale').toLowerCase();
+      const validIdentity = isDocument
+        ? isPublicInvoiceId(invoiceUid) && (saleNumber == null || isSaleNumber(saleNumber)) &&
+          (documentKind === 'sale' ? sale.originalInvoiceId == null
+            : ['return', 'exchange'].includes(documentKind) && isPublicInvoiceId(sale.originalInvoiceId) && sale.originalInvoiceId !== invoiceUid)
+        : isInvoiceUid(saleNumber) && (sale.originalSaleNumber == null || isInvoiceUid(sale.originalSaleNumber));
+      if (!validIdentity) {
         stats.skippedInvalid += 1;
         continue;
       }
-      observeSequence.run(Number(saleNumber.slice(-5)));
-
-      const local = findLocalInvoice(db, saleNumber, saleId);
-      if (local && (local.id !== saleNumber || (saleId && local.cloudSaleId && saleId !== local.cloudSaleId))) {
+      const local = findLocalInvoice(db, invoiceUid, isDocument ? null : saleNumber, saleId);
+      if (local && ((isDocument ? local.invoiceUid !== invoiceUid : local.id !== saleNumber) ||
+        (saleId && local.cloudSaleId && saleId !== local.cloudSaleId))) {
         stats.skippedInvalid += 1;
         continue;
       }
       const pendingHit =
-        pendingKeys.has(String(saleNumber)) ||
+        pendingKeys.has(isDocument ? invoiceUid : saleNumber) ||
         (saleId && pendingKeys.has(String(saleId))) ||
-        (local?.id && pendingKeys.has(String(local.id))) ||
+        (local?.invoiceUid && pendingKeys.has(local.invoiceUid)) ||
+        (local?.id && pendingKeys.has(local.id)) ||
         (local?.cloudSaleId && pendingKeys.has(String(local.cloudSaleId)));
 
-      if (local && pendingHit) {
+      if (local && (pendingHit || (!isDocument && hasAdjustments.get(local.id)))) {
         stats.skippedPending += 1;
         continue;
       }
 
-      if (upsertInvoiceFromCloud(db, sale, saleNumber)) {
+      if (upsertInvoiceFromCloud(db, sale, local, isDocument)) {
+        if (documentKind === 'sale' && !sale.originalSaleNumber && saleNumber?.startsWith(`${prefix}-SAL-`)) {
+          observeSequence.run(Number(saleNumber.slice(-5)));
+        }
         stats.applied += 1;
       } else {
         stats.skippedInvalid += 1;

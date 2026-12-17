@@ -1,5 +1,6 @@
 import { useState, useDeferredValue } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useInvoices } from '@/hooks/useInvoices'
 import { useInvoiceActions } from '@/hooks/useInvoiceActions'
@@ -15,12 +16,16 @@ import InvoiceActionDialogs, {
 import ReceiptDialog from '@/components/feature/print/ReceiptDialog'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { legacyReceiptReference, normalizeInvoiceUid } from '@/lib/mapInvoice'
+import { PATHS } from '@/router/paths'
 
 export default function InvoicesPage() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { loadInvoice, reprint, loadExchanges } = useInvoiceActions()
   const [filters, setFilters] = useState({
-    q: '',
+    q: searchParams.get('reference') || '',
     day: '',
     hourFrom: '',
     hourTo: '',
@@ -57,10 +62,19 @@ export default function InvoicesPage() {
     setPage(1)
   }
 
+  const handleSubmitReference = (value) => {
+    const uid = normalizeInvoiceUid(value)
+    if (uid) {
+      navigate(PATHS.invoiceDetail(uid))
+    } else if (legacyReceiptReference(value)) {
+      handleFilterChange({ q: value.trim(), day: '', hourFrom: '', hourTo: '', type: '' })
+    }
+  }
+
   const handleReprint = async (inv) => {
     setActionBusy(true)
     try {
-      const result = await reprint(inv.id)
+      const result = await reprint(inv.invoiceUid)
       if (!result.success) toast.error(result.error)
     } finally {
       setActionBusy(false)
@@ -70,7 +84,7 @@ export default function InvoicesPage() {
   const handleReturn = async (inv) => {
     setActionBusy(true)
     try {
-      const result = await loadInvoice(inv.id)
+      const result = await loadInvoice(inv.invoiceUid)
       if (!result.success) {
         toast.error(result.error)
         return
@@ -92,7 +106,7 @@ export default function InvoicesPage() {
   const handleExchange = async (inv) => {
     setActionBusy(true)
     try {
-      const result = await loadInvoice(inv.id)
+      const result = await loadInvoice(inv.invoiceUid)
       if (!result.success) {
         toast.error(result.error)
         return
@@ -120,7 +134,7 @@ export default function InvoicesPage() {
     setHistoryTarget(inv)
     setHistoryEvents([])
     try {
-      const result = await loadExchanges(inv.id)
+      const result = await loadExchanges(inv.invoiceUid)
       if (!result.success) {
         toast.error(result.error)
         setHistoryTarget(null)
@@ -144,6 +158,7 @@ export default function InvoicesPage() {
       filters.hourTo ||
       filters.type,
   )
+  const legacyReference = legacyReceiptReference(filters.q)
 
   return (
     <div className="flex flex-col gap-5 p-4 md:p-6 lg:px-8">
@@ -155,7 +170,12 @@ export default function InvoicesPage() {
 
       <Card className="overflow-visible border-border shadow-sm">
         <CardContent className="space-y-5 overflow-visible p-5">
-          <InvoiceFilters filters={filters} onChange={handleFilterChange} />
+          <InvoiceFilters filters={filters} onChange={handleFilterChange} onSubmitReference={handleSubmitReference} />
+          {legacyReference ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {t('invoices.legacyReceiptCandidates')}
+            </p>
+          ) : null}
 
           {isLoading ? (
             <div className="space-y-2 py-2">
@@ -172,6 +192,7 @@ export default function InvoicesPage() {
             </p>
           ) : (
             <div
+              inert={filtersPending}
               className={cn(
                 'transition-opacity duration-200',
                 filtersPending && 'opacity-60',
@@ -179,6 +200,7 @@ export default function InvoicesPage() {
             >
               <InvoiceTable
                 invoices={invoices}
+                candidatesOnly={Boolean(legacyReference)}
                 emptyMessage={
                   hasActiveFilters
                     ? t('invoices.emptyFiltered')

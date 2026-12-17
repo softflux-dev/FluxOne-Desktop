@@ -3,16 +3,22 @@ import { useAppDispatch, useAppSelector } from '@/rtk/hooks'
 import {
   fetchInvoices,
   selectInvoiceList,
+  selectLatestInvoiceList,
+  selectInvoiceListParams,
+  selectInvoiceListResultParams,
   selectInvoicesError,
   selectInvoicesListLoading,
 } from '@/rtk/features/invoices/invoicesSlice'
 import { selectAuthToken } from '@/rtk/features/auth/authSlice'
+import { selectInvoiceSyncRevision } from '@/rtk/features/sync/syncSlice'
 import {
   buildInvoiceListParams,
   invoiceStatsFromList,
 } from '@/lib/mapInvoice'
 import { toResultError } from '@/api/result'
 import { INVOICE_PAGE_SIZE } from '@/config/invoices'
+
+const saleKey = (invoice) => invoice.originalInvoiceId ?? invoice.invoiceUid
 
 /**
  * Invoice list — server filters date/time/q; type filter is client-side.
@@ -30,45 +36,56 @@ export function useInvoices({
   const dispatch = useAppDispatch()
   const token = useAppSelector(selectAuthToken)
   const list = useAppSelector(selectInvoiceList)
+  const latestList = useAppSelector(selectLatestInvoiceList)
+  const requestParams = useAppSelector(selectInvoiceListParams)
+  const resultParams = useAppSelector(selectInvoiceListResultParams)
   const listLoading = useAppSelector(selectInvoicesListLoading)
   const error = useAppSelector(selectInvoicesError)
+  const syncRevision = useAppSelector(selectInvoiceSyncRevision)
 
   const params = useMemo(
     () => buildInvoiceListParams({ q, day, hourFrom, hourTo }),
     [q, day, hourFrom, hourTo],
   )
+  const currentParams = JSON.stringify(params)
+  const currentError = requestParams === currentParams ? error : null
 
   useEffect(() => {
     if (skip || !token) return
     dispatch(fetchInvoices(params))
-  }, [skip, token, params, dispatch])
+  }, [skip, token, params, syncRevision, dispatch])
 
   const filtered = useMemo(() => {
-    if (!type) return list
-    return list.filter((i) => (i.type || 'Sale') === type)
-  }, [list, type])
+    if (resultParams !== currentParams) return []
+    return type ? list.filter((invoice) => invoice.type === type) : list
+  }, [list, type, resultParams, currentParams])
+
+  const grouped = useMemo(() => {
+    const matchingSales = new Set(filtered.map(saleKey))
+    return latestList.filter((invoice) => matchingSales.has(saleKey(invoice)))
+  }, [filtered, latestList])
 
   const stats = useMemo(() => invoiceStatsFromList(filtered), [filtered])
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / (pageSize || 1)) || 1)
+  const pageCount = Math.max(1, Math.ceil(grouped.length / (pageSize || 1)) || 1)
   const safePage = Math.min(page, pageCount)
   const slice = useMemo(
     () =>
-      filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [filtered, safePage, pageSize],
+      grouped.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [grouped, safePage, pageSize],
   )
 
   return {
     invoices: slice,
-    allInvoices: filtered,
-    total: filtered.length,
+    allInvoices: grouped,
+    total: grouped.length,
     page: safePage,
     pageCount,
     pageSize,
     stats,
-    isLoading: listLoading,
-    isError: Boolean(error),
-    error: error ? toResultError({ message: error }) : null,
+    isLoading: !skip && !currentError && (listLoading || resultParams !== currentParams),
+    isError: Boolean(currentError),
+    error: currentError ? toResultError({ message: currentError }) : null,
     refetch: () => dispatch(fetchInvoices(params)),
   }
 }

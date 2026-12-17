@@ -4,6 +4,7 @@ import * as syncOutboxModel from '../../models/syncOutbox.model.js';
 import * as syncMetaModel from '../../models/syncMeta.model.js';
 import {
   mapActivityToCashierLog,
+  mapExchangeToSaleEvent,
   mapInvoiceToSaleEvent,
   mapProductPriceUpdateEvent,
   mapRefundEvent,
@@ -167,50 +168,19 @@ export function queueProductPriceUpdate({
   });
 }
 
-export function queueExchangeEvents({
+export function queueExchangeEvent({
   invoice,
   exchangedLines,
   receivedLines,
   exchangedCredit,
-  replacementTotal,
-  netDue,
-  tendered,
-  changeDue,
   taxes = [],
   employee,
   counter = null,
 }) {
-  if (exchangedLines?.length && Number(exchangedCredit) > 0) {
-    queueRefundEvent({
-      invoice,
-      returnedItems: exchangedLines,
-      refundAmount: exchangedCredit,
-      employee,
-      counter,
-      extra: { reason: 'exchange_given' },
-    });
-  }
-
-  if (receivedLines?.length) {
-    queueSaleEvent({
-      invoice: {
-        ...invoice,
-        type: 'Exchange',
-        total: replacementTotal,
-        tendered: netDue > 0 ? tendered : 0,
-        changeDue,
-        netDue,
-      },
-      items: receivedLines,
-      taxes,
-      employee,
-      counter,
-      extra: {
-        exchange: true,
-        exchangedCredit,
-        replacementTotal,
-        metadata: { netDue },
-      },
-    });
-  }
+  syncOutboxModel.insertOutboxEvent({
+    clientEventId: randomUUID(),
+    eventType: 'sale',
+    payload: mapExchangeToSaleEvent(invoice, receivedLines, exchangedLines, employee, counter, taxes, exchangedCredit),
+    deviceId: resolveDeviceId(),
+  });
 }

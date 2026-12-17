@@ -20,8 +20,8 @@ db.pragma('foreign_keys = OFF')
 
 const insertInvoice = ({ id, type, paymentStatus, itemCount }) => {
   db.prepare(
-    `INSERT INTO invoices (id, type, payment_status, item_count) VALUES (?, ?, ?, ?)`,
-  ).run(id, type, paymentStatus, itemCount)
+    `INSERT INTO invoices (id, invoice_uid, type, payment_status, item_count) VALUES (?, ?, ?, ?, ?)`,
+  ).run(id, `FIXTURE${db.prepare('SELECT COUNT(*) AS count FROM invoices').get().count}`, type, paymentStatus, itemCount)
 }
 
 const insertExchange = (id, invoiceId) => {

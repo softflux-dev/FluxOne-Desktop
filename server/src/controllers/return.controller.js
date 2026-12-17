@@ -11,7 +11,7 @@ import {
 import { success, error } from '../shared/utils/response.js';
 import { money } from '../shared/utils/money.util.js';
 import { requireDrawer } from '../shared/utils/sale.util.js';
-import { printPayload } from '../shared/utils/invoice.util.js';
+import { printPayload, publicInvoiceDetail, publicItem, sumInvoiceLineTotals } from '../shared/utils/invoice.util.js';
 import * as invoiceModel from '../models/invoice.model.js';
 import * as returnModel from '../models/return.model.js';
 import * as saleModel from '../models/sale.model.js';
@@ -27,39 +27,45 @@ export function create(req, res) {
       req.auth.employeeId,
       'Open cash drawer before processing a return'
     );
-    const invoiceId = req.params.id;
-    const invoice = invoiceModel.findById(invoiceId);
+    const invoice = invoiceModel.findByUid(req.params.id);
     if (!invoice) return error(res, 'Invoice not found', 404);
-    if (invoice.type === INVOICE_TYPE.RETURN && invoice.paymentStatus === PAYMENT_STATUS.RETURN) {
-      const remaining = invoiceModel.listItems(invoiceId).filter((i) => !i.isReturned);
-      if (!remaining.length) return error(res, 'Invoice has already been returned', 400);
-    }
-
-    if (returnModel.findOpenExchangeTab(invoiceId)) {
-      return error(res, 'Finish or void the open exchange tab before returning', 409);
-    }
-
-    const wanted = [...new Set(req.body.itemIds)];
-    const allItems = invoiceModel.listItems(invoiceId);
-    const byId = new Map(allItems.map((i) => [i.id, i]));
-    const selected = [];
-    for (const id of wanted) {
-      const line = byId.get(id);
-      if (!line) return error(res, `Invoice line not found: ${id}`, 400);
-      if (line.isReturned) return error(res, `Line already returned: ${id}`, 400);
-      selected.push(line);
-    }
-
-    const refundAmount = money(selected.reduce((s, line) => s + Number(line.lineTotal), 0));
+    if (invoice.type === INVOICE_TYPE.RETURN) return error(res, 'Invoice has already been returned', 400);
 
     const result = invoiceModel.runTx(() => {
-      for (const line of selected) {
-        const ok = invoiceModel.markItemReturned(line.id, invoiceId);
-        if (!ok) {
-          const err = new Error(`Line already returned: ${line.id}`);
-          err.statusCode = 400;
-          throw err;
+      if (returnModel.findOpenExchangeTab(invoice.id)) {
+        throw Object.assign(new Error('Finish or void the open exchange tab before returning'), { statusCode: 409 });
+      }
+
+      const byId = new Map(invoiceModel.listItems(invoice.id).map((line) => [line.id, line]));
+      const selected = [...new Set(req.body.itemIds)].map((id) => {
+        const line = byId.get(id);
+        if (!line || line.isReturned) {
+          const message = line ? `Line already returned: ${id}` : `Invoice line not found: ${id}`;
+          throw Object.assign(new Error(message), { statusCode: 400 });
         }
+        return line;
+      });
+      const refundAmount = money(selected.reduce((s, line) => s + Number(line.lineTotal), 0));
+      const counter = posCounterModel.resolveCounterForSync(invoice.counterId);
+      const child = invoiceModel.insertInvoice({
+        cashDrawerId: drawer.id,
+        employeeId: req.auth.employeeId,
+        counterId: counter?.id ?? null,
+        type: INVOICE_TYPE.RETURN,
+        paymentStatus: PAYMENT_STATUS.RETURN,
+        originalInvoiceId: invoice.id,
+        parentInvoiceUid: invoice.parentInvoiceUid ?? invoice.invoiceUid,
+        itemCount: selected.length,
+        ...sumInvoiceLineTotals(selected),
+        total: refundAmount,
+        tendered: 0,
+        changeDue: 0,
+        netDue: 0,
+      });
+      const invoiceId = child.id;
+      const returnedItems = selected.map((line) => {
+        const item = { ...line, id: uuid(), invoiceId, originalItemId: line.id, isReturned: 1 };
+        invoiceModel.insertItem(item);
         // Shared stock writer — same as exchange checkout
         saleModel.incrementStock(line.productId, line.qty);
         saleModel.insertSaleInventory({
@@ -69,57 +75,8 @@ export function create(req, res) {
           reason: 'return',
           invoiceId,
         });
-      }
-
-      const remaining = invoiceModel.listItems(invoiceId).filter((i) => !i.isReturned);
-      const isFullReturn = remaining.length === 0;
-
-      let header;
-      if (isFullReturn) {
-        // Fully returned — zero header; type/status Return (blocks further exchange)
-        header = {
-          id: invoiceId,
-          type: INVOICE_TYPE.RETURN,
-          paymentStatus: PAYMENT_STATUS.RETURN,
-          itemCount: 0,
-          subtotal: 0,
-          discount: 0,
-          tax: 0,
-          total: 0,
-          tendered: invoice.tendered,
-          changeDue: invoice.changeDue,
-          netDue: 0,
-        };
-      } else {
-        // Partial — keep Sale/Exchange type; recompute from remaining lines only
-        const subtotal = money(
-          remaining.reduce(
-            (s, i) => s + (Number(i.unitPrice) - Number(i.discount || 0)) * Number(i.qty),
-            0
-          )
-        );
-        const discount = money(
-          remaining.reduce((s, i) => s + Number(i.discount || 0) * Number(i.qty), 0)
-        );
-        const tax = money(remaining.reduce((s, i) => s + Number(i.tax), 0));
-        const total = money(remaining.reduce((s, i) => s + Number(i.lineTotal), 0));
-        header = {
-          id: invoiceId,
-          type: invoice.type === INVOICE_TYPE.RETURN ? INVOICE_TYPE.SALE : invoice.type,
-          paymentStatus: invoice.paymentStatus === PAYMENT_STATUS.RETURN
-            ? PAYMENT_STATUS.PAID
-            : invoice.paymentStatus,
-          itemCount: remaining.length,
-          subtotal,
-          discount,
-          tax,
-          total,
-          tendered: invoice.tendered,
-          changeDue: invoice.changeDue,
-          netDue: total,
-        };
-      }
-      invoiceModel.updateHeader(header);
+        return item;
+      });
 
       saleModel.insertSaleCashMovement({
         id: uuid(),
@@ -154,15 +111,15 @@ export function create(req, res) {
         source: NOTIFICATION_SOURCE.SYSTEM,
         audience: NOTIFICATION_AUDIENCE.CASHIER,
         title: 'Return completed',
-        body: `Invoice ${invoiceId} — refund ${moneyText(refundAmount)}`,
+        body: `Invoice ${child.invoiceUid} — refund ${moneyText(refundAmount)}`,
       });
 
       outboxHooks.queueRefundEvent({
-        invoice,
-        returnedItems: selected,
+        invoice: child,
+        returnedItems,
         refundAmount,
         employee: { id: req.auth.employeeId },
-        counter: posCounterModel.resolveCounterForSync(invoice.counterId),
+        counter,
       });
 
       const bundle = invoiceModel.getBundle(invoiceId);
@@ -173,18 +130,18 @@ export function create(req, res) {
       }));
 
       return {
-        invoice: bundle.invoice,
-        items: bundle.items,
+        invoice: publicInvoiceDetail(bundle.invoice),
+        items: bundle.items.map(publicItem),
         taxes: bundle.taxes,
         store: bundle.store,
         history: bundle.history,
         refundAmount,
-        returnedItems: selected,
+        returnedItems: returnedItems.map(publicItem),
         stocks,
         print: printPayload(bundle, {
           slipType: 'return',
           refundAmount,
-          returnedItems: selected,
+          returnedItems,
         }),
       };
     });

@@ -12,6 +12,7 @@ export function publicItem(row) {
     tax: row.tax,
     lineTotal: row.lineTotal,
     isReturned: Boolean(row.isReturned),
+    originalItemId: row.originalItemId ?? null,
   };
 }
 
@@ -19,7 +20,11 @@ export function publicItem(row) {
 export function publicInvoiceRow(row) {
   const exchangeCount = Number(row.exchangeCount) || 0;
   return {
-    id: row.id,
+    id: row.invoiceUid ?? row.id,
+    invoiceId: row.invoiceUid ?? row.id,
+    saleNumber: row.saleNumber ?? null,
+    originalInvoiceId: row.parentInvoiceUid ?? null,
+    documentKind: row.documentKind ?? null,
     createdAt: row.createdAt,
     itemCount: row.itemCount,
     // Table "Items" column — comma-separated names
@@ -36,6 +41,18 @@ export function publicInvoiceRow(row) {
 }
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+export function publicInvoiceDetail(row) {
+  return {
+    ...publicInvoiceRow(row),
+    cashDrawerId: row.cashDrawerId,
+    employeeId: row.employeeId,
+    employeeName: row.employeeName || null,
+    tendered: row.tendered,
+    changeDue: row.changeDue,
+    netDue: row.netDue,
+  };
+}
 
 /** Sum subtotal, discount, tax, and total from invoice line items. */
 export function sumInvoiceLineTotals(lines = []) {
@@ -64,13 +81,15 @@ export function sumInvoiceLineTotals(lines = []) {
 
 /** Print / reprint slip payload (also used by return & exchange). */
 export function printPayload(bundle, extras = {}) {
+  const { returnedItems: providedReturns, ...printExtras } = extras;
   const invoice = bundle.invoice;
   const items = bundle.items.map(publicItem);
-  const returnedItems = Array.isArray(extras.returnedItems)
-    ? extras.returnedItems.map(publicItem)
+  const returnedItems = Array.isArray(providedReturns)
+    ? providedReturns.map(publicItem)
     : items.filter((i) => i.isReturned);
 
   const isReturn = invoice.type === 'Return';
+  const isChildExchange = invoice.type === 'Exchange' && invoice.parentInvoiceUid;
   const headerZeroed = Number(invoice.total || 0) === 0 && Number(invoice.subtotal || 0) === 0;
   const returnTotals =
     isReturn && headerZeroed && returnedItems.length > 0
@@ -83,7 +102,10 @@ export function printPayload(bundle, extras = {}) {
   const total = returnTotals ? returnTotals.total : invoice.total;
 
   return {
-    invoiceId: invoice.id,
+    invoiceId: invoice.invoiceUid ?? invoice.id,
+    saleNumber: invoice.saleNumber ?? null,
+    originalInvoiceId: invoice.parentInvoiceUid ?? null,
+    documentKind: invoice.documentKind ?? null,
     type: invoice.type,
     paymentStatus: invoice.paymentStatus,
     createdAt: invoice.createdAt,
@@ -97,7 +119,14 @@ export function printPayload(bundle, extras = {}) {
     changeDue: isReturn ? 0 : invoice.changeDue,
     netDue: invoice.netDue,
     ...(isReturn && extras.refundAmount == null ? { refundAmount: total } : {}),
+    ...(isChildExchange && {
+      slipType: 'exchange',
+      exchangedCredit: sumInvoiceLineTotals(returnedItems).total,
+      replacementTotal: total,
+      given: returnedItems,
+      received: items.filter((line) => !line.isReturned),
+    }),
     store: bundle.store,
-    ...extras,
+    ...printExtras,
   };
 }

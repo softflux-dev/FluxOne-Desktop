@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { currencyLabel } from '@/lib/formatCurrency'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +19,9 @@ import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { POS_DIVIDER_CLASS } from '@/components/feature/pos/posStyles'
+import { InvoiceIdentifiers } from '@/components/feature/invoices/InvoiceIdentifiers'
+import { useAppSelector } from '@/rtk/hooks'
+import { selectInvoiceById } from '@/rtk/features/invoices/invoicesSlice'
 
 // Maximum cash amount a cashier can type in one sale.
 const MAX_PAYMENT = 1000000
@@ -53,17 +56,17 @@ export default function CashPay() {
   const { t } = useTranslation()
   const { activeTab, activeTabId } = useSaleTabs()
   const { cart } = useCart()
-  const { totals, payTotal, isExchange, checkout, isCheckingOut, exchangeCredit } = useCheckout()
+  const { totals, payTotal, isExchange, checkout, isCheckingOut } = useCheckout()
+  const source = useAppSelector(selectInvoiceById(activeTab?.exchangeMode?.invoiceUid))
   const { pending: minBusy, run } = useMinPending(500)
   const [tendered, setTendered] = useState('')
   const [tenderedTabId, setTenderedTabId] = useState(activeTabId)
 
   // Reset tender only when switching to a different sale tab (not on refetch flicker).
-  useEffect(() => {
-    if (!activeTabId || activeTabId === tenderedTabId) return
+  if (activeTabId && activeTabId !== tenderedTabId) {
     setTenderedTabId(activeTabId)
     setTendered('')
-  }, [activeTabId, tenderedTabId])
+  }
 
   const exchange = Boolean(isExchange || activeTab?.exchangeMode)
   // Ceil when collecting; round refunds — whole rupees only at the till
@@ -91,7 +94,7 @@ export default function CashPay() {
   const busy = isCheckingOut || minBusy
   const tenderOk =
     !customerPays || (!Number.isNaN(tenderedInt) && tenderedInt >= dueCollect)
-  const exchangeBlocked = exchange && exchangeCredit <= 0
+  const exchangeBlocked = exchange && !activeTab?.exchangeMode?.exchangedItemIds?.length
   const canComplete = lineCount > 0 && tenderOk && !busy && !exchangeBlocked
 
   const fillExact = () => {
@@ -133,14 +136,16 @@ export default function CashPay() {
       setTendered('')
       toast.success(
         wasExchange
-          ? t('cashPay.exchangeCompleted', { id: result.data.id })
-          : t('cashPay.paymentCompleted', { id: result.data.id }),
+          ? t('cashPay.exchangeCompleted', { id: result.data.invoiceUid })
+          : t('cashPay.paymentCompleted', { id: result.data.invoiceUid }),
+        { description: result.data.saleNumber ? `${t('invoices.saleId')} ${result.data.saleNumber}` : t('invoices.pendingSaleId') },
       )
     })
   }
 
   return (
     <div className="text-[15px] leading-[18px] font-medium text-black dark:text-foreground">
+      {exchange ? <InvoiceIdentifiers invoice={source || activeTab?.exchangeMode} className="mb-3" /> : null}
       {/* Pay with cash + total (two-line label, value on the second line) */}
       <div className={cn('flex items-end justify-between gap-3 border-b pb-4', POS_DIVIDER_CLASS)}>
         <h3 className="m-0 text-[15px] leading-[18px] font-semibold">

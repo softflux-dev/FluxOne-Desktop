@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -9,7 +9,7 @@ import { PATHS } from '@/router/paths'
 import { formatMoney } from '@/lib/formatCurrency'
 import { getInvoiceActions } from '@/lib/invoiceActions'
 import { STORE_PROFILE } from '@/config/products'
-import { normalizeStoreForSlip } from '@/lib/mapInvoice'
+import { legacyReceiptReference, normalizeStoreForSlip } from '@/lib/mapInvoice'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -20,6 +20,7 @@ import InvoiceActionDialogs, {
   ReturnSlipDialog,
 } from '@/components/feature/invoices/InvoiceActionDialogs'
 import ReceiptDialog from '@/components/feature/print/ReceiptDialog'
+import { InvoiceIdentifiers } from '@/components/feature/invoices/InvoiceIdentifiers'
 
 export default function InvoiceDetailPage() {
   const { t } = useTranslation()
@@ -39,7 +40,11 @@ export default function InvoiceDetailPage() {
   const storeName = store.name || STORE_PROFILE.name
   const storeBranch = store.branch || store.address || STORE_PROFILE.branch
 
-  if (isLoading) {
+  if (legacyReceiptReference(id)) {
+    return <Navigate replace to={`${PATHS.invoices}?${new URLSearchParams({ reference: id })}`} />
+  }
+
+  if (isLoading && !inv) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 p-8">
         <p className="text-muted-foreground">{t('invoices.detailLoading')}</p>
@@ -91,7 +96,7 @@ export default function InvoiceDetailPage() {
     setHistoryTarget(inv)
     setHistoryEvents([])
     try {
-      const result = await loadExchanges(inv.id)
+      const result = await loadExchanges(inv.invoiceUid)
       if (!result.success) {
         toast.error(result.error)
         setHistoryTarget(null)
@@ -109,7 +114,7 @@ export default function InvoiceDetailPage() {
   }
 
   const handleReprint = async () => {
-    const result = await reprint(inv.id)
+    const result = await reprint(inv.invoiceUid)
     if (!result.success) toast.error(result.error)
   }
 
@@ -130,7 +135,7 @@ export default function InvoiceDetailPage() {
         <Card className="overflow-visible border-border shadow-sm">
           <CardContent className="space-y-5 overflow-visible p-6">
             <div>
-              <h2 className="text-2xl font-bold">{inv.id}</h2>
+              <InvoiceIdentifiers invoice={inv} primaryClassName="text-2xl" heading />
               <p className="mt-1 text-sm text-muted-foreground">
                 {storeName} · {storeBranch}
                 <br />
@@ -198,6 +203,37 @@ export default function InvoiceDetailPage() {
                 {t('invoices.totalLine', { total: formatMoney(inv.total) })}
               </strong>
             </p>
+
+            {inv.originalInvoiceId ? (
+              <section className="space-y-2 border-t border-border pt-4">
+                <h3 className="text-sm font-semibold">{t('invoices.parentSale')}</h3>
+                <Link
+                  to={PATHS.invoiceDetail(inv.originalInvoiceId)}
+                  className="block max-w-full rounded-md border border-border px-3 py-2 hover:bg-muted/40"
+                >
+                  <InvoiceIdentifiers invoice={inv.parentInvoice || { invoiceUid: inv.originalInvoiceId }} />
+                </Link>
+              </section>
+            ) : null}
+
+            {inv.childInvoices.length ? (
+              <section className="space-y-2 border-t border-border pt-4">
+                <h3 className="text-sm font-semibold">{t(inv.originalInvoiceId ? 'invoices.otherAdjustments' : 'invoices.relatedDocuments')}</h3>
+                <ul className="space-y-2">
+                  {inv.childInvoices.map((child) => (
+                    <li key={child.invoiceUid}>
+                      <Link
+                        to={PATHS.invoiceDetail(child.invoiceUid)}
+                        className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 hover:bg-muted/40"
+                      >
+                        <InvoiceIdentifiers invoice={child} />
+                        <TypePill type={child.type} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </CardContent>
         </Card>
 

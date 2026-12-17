@@ -17,7 +17,7 @@ const db = connectDb()
 db.pragma('foreign_keys = OFF')
 
 const add = (id, createdAt) =>
-  db.prepare(`INSERT INTO invoices (id, type, payment_status, created_at) VALUES (?, 'Sale', 'Paid', ?)`).run(id, createdAt)
+  db.prepare(`INSERT INTO invoices (id, invoice_uid, type, payment_status, created_at) VALUES (?, ?, 'Sale', 'Paid', ?)`).run(id, `TEST${id.slice(-4)}`, createdAt)
 
 test('newest invoice is first even when created_at formats are mixed', () => {
   add('INV-1053', '2026-11-30T12:05:54.521Z') // restored from cloud (ISO)

@@ -23,16 +23,18 @@ export function listByInvoice(invoiceId) {
   return db
     .prepare(
       `
-    SELECT id, invoice_id AS invoiceId, tab_id AS tabId,
-           exchanged_fingerprint AS exchangedFingerprint,
-           replacement_fingerprint AS replacementFingerprint,
-           exchanged_credit AS exchangedCredit,
-           replacement_total AS replacementTotal,
-           net_due AS netDue, items_json AS itemsJson,
-           created_at AS createdAt
-    FROM exchange_events
-    WHERE invoice_id = ?
-    ORDER BY created_at ASC
+    SELECT ee.id, i.invoice_uid AS invoiceId, i.sale_number AS saleNumber, ee.tab_id AS tabId,
+           ee.exchanged_fingerprint AS exchangedFingerprint,
+           ee.replacement_fingerprint AS replacementFingerprint,
+           ee.exchanged_credit AS exchangedCredit,
+           ee.replacement_total AS replacementTotal,
+           ee.net_due AS netDue, ee.items_json AS itemsJson,
+           ee.created_at AS createdAt
+    FROM exchange_events ee JOIN invoices i ON i.id = ee.invoice_id
+    JOIN invoices requested ON requested.id = ?
+    WHERE i.id = requested.id OR i.original_invoice_id = requested.id
+       OR i.parent_invoice_uid = requested.invoice_uid
+    ORDER BY ee.created_at ASC, ee.id ASC
   `
     )
     .all(invoiceId)
@@ -50,6 +52,7 @@ export function listByInvoice(invoiceId) {
       return {
         id: row.id,
         invoiceId: row.invoiceId,
+        saleNumber: row.saleNumber,
         tabId: row.tabId,
         exchangedCredit: row.exchangedCredit,
         replacementTotal: row.replacementTotal,

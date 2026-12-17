@@ -2,6 +2,7 @@ import config from '../../config/index.js';
 import * as syncMetaModel from '../../models/syncMeta.model.js';
 import * as syncOutboxModel from '../../models/syncOutbox.model.js';
 import * as cloudClient from './cloudClient.js';
+import { isPublicInvoiceId, isSaleNumber } from '../../shared/utils/invoiceUid.js';
 import {
   CloudError,
   CLOUD_ERROR_TYPE,
@@ -23,6 +24,7 @@ import {
 import {
   SYNC_ERROR_CODE,
   defaultHintForCode,
+  isUuid,
   normalizeErrorCode,
   resolveRetryable,
 } from './syncErrorCodes.js';
@@ -331,16 +333,18 @@ export async function pushOutbox(batchSize = SYNC_PUSH_MAX_EVENTS, { requeue = t
     }
   }
 
-  const pending = syncOutboxModel.listPending(limit);
+  const includeInvoiceDocuments = cloudClient.invoiceDocumentPushEnabled();
+  const pending = syncOutboxModel.listPending(limit, { includeInvoiceDocuments });
   if (!pending.length) {
+    const deferred = includeInvoiceDocuments ? 0 : syncOutboxModel.countPendingInvoiceDocuments();
     return {
       pushed: 0,
       accepted: 0,
       rejected: 0,
       skipped: 0,
-      pending: 0,
+      pending: deferred || syncOutboxModel.countPending(),
       hasFailures: syncOutboxModel.countFailed() > 0,
-      reason: 'empty',
+      reason: deferred ? 'invoice_document_sync_disabled' : 'empty',
       requeued,
       failed: syncOutboxModel.countFailed(),
     };
@@ -388,10 +392,29 @@ export async function pushOutbox(batchSize = SYNC_PUSH_MAX_EVENTS, { requeue = t
     const skippedMap = collectSkippedEventIds(result);
     const saleIdsByEvent = collectPushSaleIds(result);
 
-    // Skipped first so they are not also treated as accepted duplicates.
-    applySkippedEvents(skippedMap);
+    const documents = new Map(events.filter((event) =>
+      ['sale', 'refund'].includes(event.eventType) && isPublicInvoiceId(event.payload?.invoiceId)
+    ).map((event) => [event.clientEventId, event.payload.invoiceId]));
+    const resultsByEvent = new Map((Array.isArray(result.events) ? result.events : [])
+      .map((event) => [event?.clientEventId, event]));
+    let acknowledgedDocuments = 0;
+    let missingDocumentAcks = 0;
+    for (const clientEventId of new Set([...acceptedIds, ...skippedMap.keys()])) {
+      if (!documents.has(clientEventId)) continue;
+      const acknowledgment = resultsByEvent.get(clientEventId);
+      if (acknowledgment?.invoiceId === documents.get(clientEventId) &&
+        isUuid(acknowledgment.saleId) && isSaleNumber(acknowledgment.saleNumber) &&
+        syncOutboxModel.acknowledgeInvoiceDocument(acknowledgment)) {
+        acknowledgedDocuments += 1;
+      } else {
+        missingDocumentAcks += 1;
+        syncLog('warn', `Invoice document acknowledgment missing or mismatched for ${clientEventId}`);
+      }
+    }
+    const legacySkips = new Map([...skippedMap].filter(([id]) => !documents.has(id)));
+    applySkippedEvents(legacySkips);
 
-    const acceptedOnly = acceptedIds.filter((id) => !skippedMap.has(id));
+    const acceptedOnly = acceptedIds.filter((id) => !skippedMap.has(id) && !documents.has(id));
     applyAcceptedEvents(pending, acceptedOnly, saleIdsByEvent);
 
     const rejectStats = applyRejectedEvents(pending, result.rejected, {
@@ -416,15 +439,15 @@ export async function pushOutbox(batchSize = SYNC_PUSH_MAX_EVENTS, { requeue = t
     syncMetaModel.updateSyncMeta({ lastPushAt: new Date().toISOString() });
 
     return {
-      pushed: acceptedOnly.length + skippedMap.size,
-      accepted: acceptedOnly.length,
+      pushed: acceptedOnly.length + legacySkips.size + acknowledgedDocuments,
+      accepted: acceptedOnly.length + acknowledgedDocuments,
       rejected: result.rejectedCount,
-      skipped: skippedMap.size,
+      skipped: legacySkips.size,
       pending: syncOutboxModel.countPending(),
       failed: syncOutboxModel.countFailed(),
       permanentRejected: rejectStats.permanent,
       transientRejected: rejectStats.transient,
-      hasFailures: result.hasFailures || syncOutboxModel.countFailed() > 0,
+      hasFailures: result.hasFailures || missingDocumentAcks > 0 || syncOutboxModel.countFailed() > 0,
       message: result.message,
       requeued,
     };

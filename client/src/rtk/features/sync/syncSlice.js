@@ -36,6 +36,7 @@ function mapFailedEvents(raw) {
   return raw.map((row) => ({
     clientEventId: row.clientEventId || row.client_event_id || '',
     eventType: row.eventType || row.event_type || 'unknown',
+    invoiceUid: row.invoiceId ?? null,
     saleNumber: row.saleNumber ?? null,
     retryCount: Number(row.retryCount ?? row.retry_count ?? row.attempts) || 0,
     lastError: row.lastError || row.last_error || 'Unknown error',
@@ -92,6 +93,7 @@ const initialState = {
   meta: null,
   counts: null,
   statusFetchedAt: null,
+  invoiceRevision: 0,
 }
 
 export const fetchSyncStatus = createAsyncThunk(
@@ -188,6 +190,7 @@ const syncSlice = createSlice({
       })
       .addCase(syncCatalog.fulfilled, (state, action) => {
         state.loading = false
+        state.invoiceRevision += 1
         state.lastResult = action.payload
         Object.assign(state, mapStatusPayload(action.payload))
         state.statusFetchedAt = Date.now()
@@ -206,6 +209,7 @@ const syncSlice = createSlice({
       })
       .addCase(retryFailedEvent.fulfilled, (state) => {
         state.retryingId = null
+        state.invoiceRevision += 1
       })
       .addCase(retryFailedEvent.rejected, (state) => {
         state.retryingId = null
@@ -234,5 +238,6 @@ export const selectLastPushAt = (state) => state.sync.lastPushAt
 export const selectSyncMeta = (state) => state.sync.meta
 export const selectSyncCounts = (state) => state.sync.counts
 export const selectRetryingId = (state) => state.sync.retryingId
+export const selectInvoiceSyncRevision = (state) => `${state.sync.invoiceRevision}:${state.sync.lastPushAt ?? ''}`
 
 export default syncSlice.reducer

@@ -1,5 +1,5 @@
 import { toStoreTime } from '@/api/result'
-import { normalizeStoreForSlip } from '@/lib/mapInvoice'
+import { mapInvoiceIdentifiers, normalizeInvoiceUid, normalizeStoreForSlip } from '@/lib/mapInvoice'
 
 function mapGivenLine(line) {
   if (!line) return null
@@ -12,7 +12,7 @@ function mapGivenLine(line) {
     unitPrice: Number(line.unitPrice) || 0,
     discount: Number(line.discount) || 0,
     tax: Number(line.tax) || 0,
-    lineTotal: Number(line.lineTotal) || 0,
+    lineTotal: line.lineTotal == null ? null : Number(line.lineTotal),
   }
 }
 
@@ -55,7 +55,7 @@ export function mapSaleTab(tab) {
     cart: items,
     exchangeMode: isExchange
       ? {
-          invoiceId: tab.exchangeInvoiceId,
+          invoiceUid: normalizeInvoiceUid(tab.exchangeInvoiceId),
           exchangedCredit: Number(tab.exchangedCredit) || 0,
           exchangedFingerprint: tab.exchangedFingerprint || null,
           exchangedItemIds: Array.isArray(tab.exchangedItemIds)
@@ -133,7 +133,7 @@ export function mapCheckoutReceipt(data, { cashierName, cashierId } = {}) {
   const store = normalizeStoreForSlip(data?.store || data?.print?.store)
 
   return {
-    id: invoice.id || data?.print?.invoiceId,
+    ...mapInvoiceIdentifiers(invoice, data?.print),
     createdAt: toStoreTime(invoice.createdAt || data?.print?.createdAt),
     cashier: cashierName || 'Cashier',
     cashierId: cashierId || invoice.employeeId || '',

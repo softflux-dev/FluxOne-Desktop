@@ -17,7 +17,7 @@ import {
 import { success, error } from '../../shared/utils/response.js';
 import { money } from '../../shared/utils/money.util.js';
 import { publicTab } from '../../shared/utils/sale.util.js';
-import { printPayload } from '../../shared/utils/invoice.util.js';
+import { printPayload, publicInvoiceDetail, publicItem } from '../../shared/utils/invoice.util.js';
 import { lineFingerprint } from '../../shared/utils/fingerprint.js';
 import { snapshotLine } from '../../shared/utils/exchange.util.js';
 import * as invoiceModel from '../../models/invoice.model.js';
@@ -55,12 +55,12 @@ export function checkoutExchange(req, res, { drawer, tab }) {
       return error(res, 'Exchange tab is missing original invoice lines', 400);
     }
 
-    const invoiceId = tab.exchangeInvoiceId;
-    const invoice = invoiceModel.findById(invoiceId);
+    const invoice = invoiceModel.findById(tab.exchangeInvoiceId);
     if (!invoice) return error(res, 'Invoice not found', 404);
+    if (invoice.type === INVOICE_TYPE.RETURN) return error(res, 'Cannot exchange a returned invoice', 400);
 
-    const originalItems = invoiceModel.listItems(invoiceId);
-    const exchangedLines = originalItems.filter((i) => exchangedItemIds.includes(i.id));
+    const originalItems = invoiceModel.listItems(invoice.id);
+    const exchangedLines = originalItems.filter((i) => exchangedItemIds.includes(i.id) && !i.isReturned);
     if (exchangedLines.length !== exchangedItemIds.length) {
       return error(res, 'Original exchange lines are no longer on the invoice', 400);
     }
@@ -70,14 +70,6 @@ export function checkoutExchange(req, res, { drawer, tab }) {
     const exchangedCredit = money(
       exchangedLines.reduce((s, line) => s + Number(line.lineTotal || 0), 0),
     );
-    if (!exchangedLines.length) {
-      return error(
-        res,
-        'Cannot complete exchange — all given items were removed',
-        400,
-        ERROR_CODE.EMPTY_CART,
-      );
-    }
     const netDue = money(bill.total - exchangedCredit);
 
     const tendered = money(req.body.tendered);
@@ -90,12 +82,38 @@ export function checkoutExchange(req, res, { drawer, tab }) {
     const changeDue = netDue > 0 ? money(tendered - netDue) : cashOut;
     const paymentStatus = netDue === 0 ? PAYMENT_STATUS.PAID : PAYMENT_STATUS.ADJUST;
 
-    const keptLines = originalItems.filter(
-      (i) => !exchangedItemIds.includes(i.id) && !i.isReturned
-    );
+    const result = invoiceModel.runTx(() => {
+      const currentTab = saleModel.findOpenTab(tab.id, req.auth.employeeId);
+      if (!currentTab || currentTab.exchangedItemIds !== tab.exchangedItemIds) {
+        throw Object.assign(new Error('Exchange tab is closed or has changed'), { statusCode: 409 });
+      }
+      const eligible = new Set(invoiceModel.listItems(invoice.id).filter((line) => !line.isReturned).map((line) => line.id));
+      if (exchangedLines.some((line) => !eligible.has(line.id))) {
+        throw Object.assign(new Error('Original exchange lines are no longer available'), { statusCode: 409 });
+      }
 
-    const result = saleModel.runTx(() => {
-      for (const line of exchangedLines) {
+      const counter = posCounterModel.resolveCounterForSync();
+      const child = invoiceModel.insertInvoice({
+        cashDrawerId: drawer.id,
+        employeeId: req.auth.employeeId,
+        counterId: counter?.id ?? null,
+        type: INVOICE_TYPE.EXCHANGE,
+        paymentStatus,
+        originalInvoiceId: invoice.id,
+        parentInvoiceUid: invoice.parentInvoiceUid ?? invoice.invoiceUid,
+        itemCount: bill.lineDetails.length,
+        subtotal: bill.afterDiscount,
+        discount: bill.discountTotal,
+        tax: bill.taxTotal,
+        total: bill.total,
+        tendered: netDue > 0 ? tendered : 0,
+        changeDue,
+        netDue,
+      });
+      const invoiceId = child.id;
+      const givenItems = exchangedLines.map((line) => {
+        const item = { ...line, id: uuid(), invoiceId, originalItemId: line.id, isReturned: 1 };
+        invoiceModel.insertItem(item);
         saleModel.incrementStock(line.productId, line.qty);
         saleModel.insertSaleInventory({
           id: uuid(),
@@ -104,8 +122,8 @@ export function checkoutExchange(req, res, { drawer, tab }) {
           reason: 'exchange',
           invoiceId,
         });
-        invoiceModel.deleteItem(line.id, invoiceId);
-      }
+        return item;
+      });
 
       for (const line of bill.lineDetails) {
         saleModel.assertAndDecrementStock(line.productId, line.qty);
@@ -118,46 +136,26 @@ export function checkoutExchange(req, res, { drawer, tab }) {
         });
       }
 
-      const keptAsCart = keptLines.map((line) => ({
-        productId: line.productId,
-        sku: line.sku,
-        name: line.name,
-        qty: line.qty,
-        unitPrice: line.unitPrice,
-        discount: line.discount || 0,
-      }));
-      const combined = saleModel.computeTotals([...keptAsCart, ...cartItems]);
-
-      invoiceModel.deleteTaxes(invoiceId);
       const receivedItems = [];
       for (const line of bill.lineDetails) {
-        const itemId = uuid();
-        receivedItems.push({
-          id: itemId,
-          productId: line.productId,
-          sku: line.sku,
-          name: line.name,
-          qty: line.qty,
-          unitPrice: line.unitPrice,
-          discount: line.discount || 0,
-          tax: line.lineTax,
-          lineTotal: line.lineTotal,
-        });
-        invoiceModel.insertItem({
-          id: itemId,
+        const item = {
+          id: uuid(),
           invoiceId,
           productId: line.productId,
           sku: line.sku,
           name: line.name,
+          variantLabel: line.variantLabel || null,
           qty: line.qty,
           unitPrice: line.unitPrice,
           discount: line.discount || 0,
           tax: line.lineTax,
           lineTotal: line.lineTotal,
-        });
+        };
+        receivedItems.push(item);
+        invoiceModel.insertItem(item);
       }
 
-      for (const tax of combined.taxes) {
+      for (const tax of bill.taxes) {
         invoiceModel.insertTax({
           id: uuid(),
           invoiceId,
@@ -167,20 +165,6 @@ export function checkoutExchange(req, res, { drawer, tab }) {
           amount: tax.amount,
         });
       }
-
-      invoiceModel.updateHeader({
-        id: invoiceId,
-        type: INVOICE_TYPE.EXCHANGE,
-        paymentStatus,
-        itemCount: combined.lineDetails.length,
-        subtotal: combined.afterDiscount,
-        discount: combined.discountTotal,
-        tax: combined.taxTotal,
-        total: combined.total,
-        tendered: netDue > 0 ? tendered : 0,
-        changeDue,
-        netDue,
-      });
 
       if (cashIn > 0) {
         saleModel.insertSaleCashMovement({
@@ -212,7 +196,7 @@ export function checkoutExchange(req, res, { drawer, tab }) {
         netDue,
         itemsJson: JSON.stringify({
           given: exchangedLines.map(snapshotLine),
-          received: receivedItems,
+          received: receivedItems.map(publicItem),
         }),
       });
 
@@ -254,35 +238,23 @@ export function checkoutExchange(req, res, { drawer, tab }) {
         source: NOTIFICATION_SOURCE.SYSTEM,
         audience: NOTIFICATION_AUDIENCE.CASHIER,
         title: 'Exchange completed',
-        body: `Invoice ${invoiceId} — net ${moneyText(netDue)}`,
+        body: `Invoice ${child.invoiceUid} — net ${moneyText(netDue)}`,
       });
 
-      outboxHooks.queueExchangeEvents({
-        invoice: {
-          id: invoiceId,
-          employeeId: req.auth.employeeId,
-          paymentMethod: 'cash',
-          subtotal: combined.afterDiscount,
-          discount: combined.discountTotal,
-          tax: combined.taxTotal,
-          total: combined.total,
-        },
-        exchangedLines,
+      outboxHooks.queueExchangeEvent({
+        invoice: child,
+        exchangedLines: givenItems,
         receivedLines: receivedItems,
         exchangedCredit,
-        replacementTotal: bill.total,
-        netDue,
-        tendered,
-        changeDue,
-        taxes: combined.taxes,
+        taxes: bill.taxes,
         employee: { id: req.auth.employeeId },
-        counter: posCounterModel.resolveCounterForSync(),
+        counter,
       });
 
       const bundle = invoiceModel.getBundle(invoiceId);
       return {
-        invoice: bundle.invoice,
-        items: bundle.items,
+        invoice: publicInvoiceDetail(bundle.invoice),
+        items: bundle.items.map(publicItem),
         taxes: bundle.taxes,
         store: bundle.store,
         history: bundle.history,
@@ -297,7 +269,7 @@ export function checkoutExchange(req, res, { drawer, tab }) {
           replacementTotal: bill.total,
           netDue,
           given: exchangedLines.map(snapshotLine),
-          received: receivedItems,
+          received: receivedItems.map(publicItem),
         }),
         closedTabId: tab.id,
         newTab: publicTab(newTab, []),

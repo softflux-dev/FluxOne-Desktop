@@ -1,4 +1,5 @@
 import { connectDb } from '../config/database.js';
+import { getCompanyPrefix } from './store.model.js';
 import {
   computeNextRetryAt,
   defaultHintForCode,
@@ -98,7 +99,10 @@ export function findByClientEventId(clientEventId) {
  * Pending rows ready to push (respects exponential backoff window).
  * Never regenerates client_event_id — callers must reuse stored ids.
  */
-export function listPending(limit = 50) {
+const IS_INVOICE_DOCUMENT = `event_type IN ('sale', 'refund') AND
+  CASE WHEN json_valid(payload) THEN json_type(payload, '$.invoiceId') = 'text' ELSE 0 END`;
+
+export function listPending(limit = 50, { includeInvoiceDocuments = true } = {}) {
   const db = connectDb();
   const rows = db
     .prepare(
@@ -107,12 +111,18 @@ export function listPending(limit = 50) {
     FROM sync_outbox
     WHERE sync_status = 'pending'
       AND (next_retry_at IS NULL OR next_retry_at <= datetime('now'))
-    ORDER BY created_at ASC
+      ${includeInvoiceDocuments ? '' : `AND NOT COALESCE((${IS_INVOICE_DOCUMENT}), 0)`}
+    ORDER BY created_at ASC, id ASC
     LIMIT ?
   `
     )
     .all(limit);
   return rows.map(mapOutboxRow);
+}
+
+export function countPendingInvoiceDocuments() {
+  return connectDb().prepare(`SELECT count(*) AS total FROM sync_outbox
+    WHERE sync_status = 'pending' AND (${IS_INVOICE_DOCUMENT})`).get().total;
 }
 
 export function countPending() {
@@ -195,18 +205,24 @@ export function requeueFailed() {
 
 /** Compact rows for GET /sync/status (UI + terminal diagnosis). */
 export function listFailedSummaries(limit = 10) {
+  const legacyInvoice = connectDb().prepare('SELECT invoice_uid FROM invoices WHERE id = ?');
   return listFailed(limit).map((row) => {
+    let invoiceId = null;
     let saleNumber = null;
     try {
       const payload =
         typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
       saleNumber = payload?.saleNumber ?? null;
+      if (row.eventType === 'sale' || row.eventType === 'refund') {
+        invoiceId = payload?.invoiceId ?? legacyInvoice.get(saleNumber)?.invoice_uid ?? null;
+      }
     } catch {
       // keep nulls
     }
     return {
       clientEventId: row.clientEventId,
       eventType: row.eventType,
+      invoiceId,
       saleNumber,
       retryCount: Number(row.retryCount) || 0,
       attempts: Number(row.retryCount) || 0,
@@ -362,4 +378,24 @@ export function markInvoiceCloudSynced(invoiceId, cloudSaleId = null) {
     WHERE id = ?
   `
   ).run(invoiceId);
+}
+
+export function acknowledgeInvoiceDocument({ invoiceId, saleId, saleNumber, clientEventId }) {
+  return runTx(() => {
+    const db = connectDb();
+    const invoice = db.prepare(`
+      UPDATE invoices SET cloud_synced_at = datetime('now'), cloud_sale_id = ?,
+        sale_number = CASE WHEN document_kind = 'sale' AND parent_invoice_uid IS NULL
+          THEN ? ELSE sale_number END
+      WHERE invoice_uid = ? AND (cloud_sale_id IS NULL OR cloud_sale_id = ?)
+      RETURNING document_kind AS kind, parent_invoice_uid AS parentUid
+    `).get(saleId, saleNumber, invoiceId, saleId);
+    if (!invoice) return false;
+    if (invoice.kind === 'sale' && !invoice.parentUid && saleNumber?.startsWith(`${getCompanyPrefix()}-SAL-`)) {
+      db.prepare(`UPDATE id_counters SET last_value = MAX(last_value, ?) WHERE name = 'invoice'`)
+        .run(Number(saleNumber.slice(-5)));
+    }
+    markAccepted(clientEventId);
+    return true;
+  });
 }

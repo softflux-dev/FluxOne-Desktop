@@ -1,5 +1,5 @@
 import * as syncMetaModel from '../../models/syncMeta.model.js';
-import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
+import { isInvoiceUid, isPublicInvoiceId, isSaleNumber } from '../../shared/utils/invoiceUid.js';
 import { isUuid } from './syncErrorCodes.js';
 import {
   CloudError,
@@ -362,6 +362,12 @@ export async function getSalesPage({ branchId, page = 1, limit = 100 } = {}) {
   };
 }
 
+// The current Web handler deduplicates on saleNumber. Enable only against a receiver
+// that understands document identity and applies an exchange as one event.
+export function invoiceDocumentPushEnabled() {
+  return process.env.CLOUD_INVOICE_DOCUMENT_SYNC === 'true';
+}
+
 export async function pushEvents(events = []) {
   if (!Array.isArray(events) || events.length === 0) {
     return { accepted: [], rejected: [] };
@@ -370,16 +376,30 @@ export async function pushEvents(events = []) {
   for (const event of events) {
     if (event.eventType !== 'sale' && event.eventType !== 'refund') continue;
     const body = event.payload;
-    const hasInvoiceAlias = ['id', 'invoiceId', 'invoice_id', 'sale_number', 'saleId', 'sale_id',
+    const hasInvoiceAlias = ['id', 'invoice_id', 'sale_number', 'saleId', 'sale_id',
       'localSaleId', 'displayId', 'display_id', 'originalSaleNumber', 'original_sale_number', 'original_invoice_id']
       .some((key) => Object.hasOwn(body ?? {}, key));
-    const validOriginal = body?.originalInvoiceId == null ||
-      (isInvoiceUid(body.originalInvoiceId) && body.originalInvoiceId !== body.saleNumber);
+    const isDocument = Object.hasOwn(body ?? {}, 'invoiceId');
+    const validOriginal = isDocument
+      ? (body.documentKind === 'sale' ? body.originalInvoiceId == null
+        : isPublicInvoiceId(body.originalInvoiceId) && body.originalInvoiceId !== body.invoiceId)
+      : (body?.originalInvoiceId == null ||
+        (isInvoiceUid(body.originalInvoiceId) && body.originalInvoiceId !== body.saleNumber));
+    const validIdentity = isDocument
+      ? (isPublicInvoiceId(body.invoiceId) && (body.saleNumber === null || isSaleNumber(body.saleNumber)) &&
+        (event.eventType === 'refund' ? body.documentKind === 'return' : ['sale', 'exchange'].includes(body.documentKind)))
+      : isInvoiceUid(body?.saleNumber);
     const opaqueEventId = isUuid(event.clientEventId) || /^pos-event-[a-f0-9]{64}$/.test(event.clientEventId);
-    if (!isInvoiceUid(body?.saleNumber) || hasInvoiceAlias || !validOriginal || !opaqueEventId) {
-      throw new CloudError('Invoice sync requires one canonical saleNumber and an opaque event key.', {
+    if (!validIdentity || hasInvoiceAlias || !validOriginal || !opaqueEventId) {
+      throw new CloudError('Invoice sync requires valid document identifiers and an opaque event key.', {
         type: CLOUD_ERROR_TYPE.CONFIG,
         code: 'INVALID_INVOICE_UID',
+      });
+    }
+    if (isDocument && !invoiceDocumentPushEnabled()) {
+      throw new CloudError('The Web invoice document contract is not enabled.', {
+        type: CLOUD_ERROR_TYPE.CONFIG,
+        code: 'INVOICE_DOCUMENT_SYNC_DISABLED',
       });
     }
   }

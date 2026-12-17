@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { format } from 'date-fns'
 import { formatMoney } from '@/lib/formatCurrency'
 import { usePos } from '@/context/PosContext'
-import { useInvoiceActions } from '@/hooks/useInvoiceActions'
+import { useInvoice, useInvoiceActions } from '@/hooks/useInvoiceActions'
 import { PATHS } from '@/router/paths'
 import { STORE_PROFILE } from '@/config/products'
 import ConfirmDialog from '@/components/shared/ConfirmDialog'
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { usePrintSlip } from '@/components/feature/print/usePrintSlip'
+import { InvoiceBarcode, InvoiceIdentifiers } from '@/components/feature/invoices/InvoiceIdentifiers'
 import {
   PRINT_AREA_CLASS,
   PRINT_AREA_ID,
@@ -95,9 +96,9 @@ export default function InvoiceActionDialogs({
   }, [exchangeTarget])
 
   const selectionKey = returnTarget
-    ? `return:${returnTarget.id}`
+    ? `return:${returnTarget.invoiceUid}`
     : exchangeTarget
-      ? `exchange:${exchangeTarget.id}`
+      ? `exchange:${exchangeTarget.invoiceUid}`
       : null
 
   if (selectionFor !== selectionKey) {
@@ -123,7 +124,7 @@ export default function InvoiceActionDialogs({
   }
 
   const handleConfirmReturn = async () => {
-    const result = await processReturn(returnTarget.id, [...selected])
+    const result = await processReturn(returnTarget.invoiceUid, [...selected])
     if (!result.success) {
       toast.error(result.error)
       return
@@ -133,7 +134,7 @@ export default function InvoiceActionDialogs({
   }
 
   const handleContinueExchange = async () => {
-    const result = await startExchange(exchangeTarget.id, [...selected])
+    const result = await startExchange(exchangeTarget.invoiceUid, [...selected])
     if (!result.success) {
       toast.error(result.error)
       return
@@ -162,7 +163,7 @@ export default function InvoiceActionDialogs({
         }}
         title={
           returnTarget
-            ? t('invoiceDialogs.confirmReturnTitle', { id: returnTarget.id })
+            ? t('invoiceDialogs.confirmReturnTitle', { id: returnTarget.invoiceUid })
             : t('invoiceDialogs.confirmReturnTitleFallback')
         }
         description={t('invoiceDialogs.confirmReturnDescription')}
@@ -172,6 +173,7 @@ export default function InvoiceActionDialogs({
         confirmDisabled={selected.size === 0 || returnable.length === 0}
         busy={isReturning}
       >
+        {returnTarget ? <InvoiceIdentifiers invoice={returnTarget} /> : null}
         {returnable.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t('invoiceDialogs.noItemsLeftToReturn')}
@@ -193,7 +195,7 @@ export default function InvoiceActionDialogs({
         }}
         title={
           exchangeTarget
-            ? t('invoiceDialogs.exchangeSelectTitle', { id: exchangeTarget.id })
+            ? t('invoiceDialogs.exchangeSelectTitle', { id: exchangeTarget.invoiceUid })
             : t('invoiceDialogs.exchangeSelectTitleFallback')
         }
         description={t('invoiceDialogs.exchangeSelectDescription')}
@@ -207,6 +209,7 @@ export default function InvoiceActionDialogs({
         confirmDisabled={selected.size === 0 || exchangeable.length === 0}
         busy={isStartingExchange}
       >
+        {exchangeTarget ? <InvoiceIdentifiers invoice={exchangeTarget} /> : null}
         {exchangeable.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t('invoiceDialogs.noItemsAvailable')}
@@ -231,9 +234,10 @@ export default function InvoiceActionDialogs({
           <DialogHeader>
             <DialogTitle>
               {t('invoiceDialogs.prevExchangeTitle', {
-                id: historyTarget?.id || '',
+                id: historyTarget?.invoiceUid || '',
               })}
             </DialogTitle>
+            {historyTarget ? <InvoiceIdentifiers invoice={historyTarget} /> : null}
           </DialogHeader>
           {historyLoading ? (
             <p className="text-sm text-muted-foreground">
@@ -250,6 +254,7 @@ export default function InvoiceActionDialogs({
                   key={h.id || i}
                   className="space-y-2 rounded-xl border border-border p-3"
                 >
+                  <InvoiceIdentifiers invoice={h} />
                   <p className="text-xs text-muted-foreground">
                     {format(h.at, 'd MMM yyyy, h:mm a')} ·{' '}
                     {t('invoiceDialogs.netLabel', {
@@ -308,15 +313,16 @@ export default function InvoiceActionDialogs({
 /** Return slip modal after confirm */
 export function ReturnSlipDialog() {
   const { t } = useTranslation()
-  const { returnSlip, closeReturnSlip } = usePos()
+  const { returnSlip: savedSlip, closeReturnSlip } = usePos()
+  const { invoice: current } = useInvoice(savedSlip?.invoice.invoiceUid)
   const { savePdf, savePng } = usePrintSlip()
+  const returnSlip = savedSlip && current
+    ? { ...savedSlip, invoice: { ...savedSlip.invoice, saleNumber: current.saleNumber } }
+    : savedSlip
   const open = Boolean(returnSlip)
   // Prefer return slip invoice.store; STORE_PROFILE if print payload lacks store
   const storeName = returnSlip?.invoice?.store?.name || STORE_PROFILE.name
-  const slipAt = useMemo(() => {
-    if (!returnSlip) return null
-    return returnSlip.invoice?.createdAt || new Date()
-  }, [returnSlip])
+  const slipAt = returnSlip?.invoice.createdAt
 
   return (
     <Dialog
@@ -340,9 +346,8 @@ export function ReturnSlipDialog() {
           >
             <div>
               <h2 className="text-lg font-bold text-black">{t('returnSlip.title')}</h2>
+              <InvoiceIdentifiers invoice={returnSlip.invoice} className="text-black [&_span]:text-neutral-700" />
               <p className="text-neutral-800">
-                <strong>{returnSlip.invoice.id}</strong>
-                <br />
                 {slipAt ? format(slipAt, 'd MMM yyyy, h:mm a') : ''}
                 <br />
                 {storeName}
@@ -384,6 +389,7 @@ export function ReturnSlipDialog() {
               )}
             </p>
             <p className="text-neutral-600">{t('returnSlip.restoredNote')}</p>
+            <InvoiceBarcode invoiceUid={returnSlip.invoice.invoiceUid} />
           </div>
         ) : null}
         <DialogFooter className="shrink-0 gap-2 border-t border-border pt-2">

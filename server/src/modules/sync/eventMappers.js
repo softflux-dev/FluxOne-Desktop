@@ -1,7 +1,16 @@
 import { isUuid } from './syncErrorCodes.js';
-import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
+import { isInvoiceUid, isPublicInvoiceId } from '../../shared/utils/invoiceUid.js';
 
 function invoiceReference(invoice) {
+  if (invoice.invoiceUid != null) {
+    if (!isPublicInvoiceId(invoice.invoiceUid)) throw new Error('A valid Invoice ID is required.');
+    return {
+      invoiceId: invoice.invoiceUid,
+      saleNumber: invoice.saleNumber ?? null,
+      originalInvoiceId: invoice.parentInvoiceUid ?? null,
+      documentKind: invoice.documentKind,
+    };
+  }
   if (!isInvoiceUid(invoice.id)) throw new Error('A canonical invoice UID is required.');
   const original = invoice.originalInvoiceId;
   if (original != null && !isInvoiceUid(original)) throw new Error('A canonical original invoice UID is required.');
@@ -21,6 +30,7 @@ function resolveCounterCode(counter, invoice) {
 function mapSaleLines(items = [], { isExchange = false } = {}) {
   return items.map((line) => ({
     invoiceItemId: line.id ?? line.invoiceItemId ?? null,
+    ...(line.originalItemId != null ? { originalItemId: line.originalItemId } : {}),
     productId: line.productId,
     sku: line.sku,
     name: line.name,
@@ -32,6 +42,16 @@ function mapSaleLines(items = [], { isExchange = false } = {}) {
     scale: line.scale ?? line.unitScale ?? 'unit',
     isExchange: isExchange || Boolean(line.isExchange),
   }));
+}
+
+export function mapExchangeToSaleEvent(invoice, receivedLines, exchangedLines, employee, counter, taxes, exchangedCredit) {
+  return mapInvoiceToSaleEvent(invoice, receivedLines, employee, counter, {
+    taxes,
+    exchange: true,
+    exchangedCredit,
+    replacementTotal: invoice.total,
+    returnedLines: mapSaleLines(exchangedLines),
+  });
 }
 
 /**
@@ -154,8 +174,9 @@ export function mapRefundEvent({
     items: lines,
     refundAmount,
     finalAmount: refundAmount,
-    discountAmount: 0,
-    taxAmount: 0,
+    ...(invoice.invoiceUid ? { subtotal: invoice.subtotal } : {}),
+    discountAmount: invoice.invoiceUid ? invoice.discount : 0,
+    taxAmount: invoice.invoiceUid ? invoice.tax : 0,
     cashierName: employee?.name ?? null,
     employeeId,
     counterId: counter?.id ?? invoice.counterId ?? null,

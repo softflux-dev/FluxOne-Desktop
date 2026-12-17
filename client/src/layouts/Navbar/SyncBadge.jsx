@@ -8,6 +8,7 @@ import { useSync } from '@/hooks/useSync'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { cn } from '@/lib/utils'
 import { friendlyFailure } from '@/lib/syncErrors'
+import { InvoiceIdentifiers } from '@/components/feature/invoices/InvoiceIdentifiers'
 
 function formatRelativeCount(count, overflowLabel) {
   const n = Number(count) || 0
@@ -230,7 +231,9 @@ export function SyncBadge() {
               <ul className="max-h-40 space-y-2 overflow-y-auto rounded-md border border-red-200/80 bg-red-50/80 p-2 text-[11px] text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
                 {(failedEvents || []).slice(0, 5).map((row) => (
                   <li key={row.clientEventId} className="space-y-1">
-                    <p className="font-semibold">{row.saleNumber || row.eventType}</p>
+                    {row.invoiceUid || row.saleNumber
+                      ? <InvoiceIdentifiers invoice={row} />
+                      : <p className="font-semibold">{row.eventType}</p>}
                     <p className="break-words leading-snug">{friendlyFailure(t, row)}</p>
                     <button
                       type="button"

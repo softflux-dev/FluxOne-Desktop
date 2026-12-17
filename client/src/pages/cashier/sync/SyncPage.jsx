@@ -12,6 +12,7 @@ import { CTA_MIN_PENDING_MS, useMinPending } from '@/hooks/useMinPending'
 import { PATHS } from '@/router/paths'
 import { cn } from '@/lib/utils'
 import { friendlyFailure } from '@/lib/syncErrors'
+import { InvoiceIdentifiers } from '@/components/feature/invoices/InvoiceIdentifiers'
 
 export default function SyncPage() {
   const { t } = useTranslation()
@@ -23,6 +24,7 @@ export default function SyncPage() {
     pendingOutbox,
     failedOutbox,
     failedEvents,
+    lastResult,
     lastPullAt,
     lastPushAt,
     refreshStatus,
@@ -48,6 +50,7 @@ export default function SyncPage() {
 
   const needsOnlineBootstrap = !bootstrapDone
   const uploadPending = pendingOutbox > 0
+  const invoiceUploadsWaiting = uploadPending && lastResult?.push?.reason === 'invoice_document_sync_disabled'
   const hasFailures = failedOutbox > 0
   // After first successful session sync, block repeat Sync Now unless queue/failures need it
   const needsAnotherSync = !syncOk || uploadPending || hasFailures
@@ -69,7 +72,7 @@ export default function SyncPage() {
 
   const handleOpenSession = () => {
     if (!syncOk || busy) return
-    navigate(PATHS.openCashDrawer)
+    navigate(cashDrawerOpen ? PATHS.pos : PATHS.openCashDrawer)
   }
 
   const handleRetry = async (clientEventId) => {
@@ -210,8 +213,8 @@ export default function SyncPage() {
                     >
                       <p className="font-semibold text-destructive">
                         {row.eventType === 'sale' ? t('syncErrors.sale') : row.eventType}
-                        {row.saleNumber ? ` · ${row.saleNumber}` : ''}
                       </p>
+                      <InvoiceIdentifiers invoice={row} />
                       <p className="break-words text-muted-foreground">
                         {friendlyFailure(t, row)}
                       </p>
@@ -256,6 +259,10 @@ export default function SyncPage() {
             </p>
           ) : null}
 
+          {invoiceUploadsWaiting ? (
+            <p className="text-sm text-muted-foreground" role="status">{t('syncPage.invoiceUploadsWaiting')}</p>
+          ) : null}
+
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
 
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -266,7 +273,7 @@ export default function SyncPage() {
                 disabled={busy}
                 className="h-11 flex-1 cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90"
               >
-                {t('syncPage.continueCashDrawer')}
+                {t(cashDrawerOpen ? 'syncPage.continuePos' : 'syncPage.continueCashDrawer')}
               </Button>
             ) : (
               <>
@@ -298,7 +305,7 @@ export default function SyncPage() {
                       : 'text-muted-foreground',
                   )}
                 >
-                  {t('syncPage.continueCashDrawer')}
+                  {t(cashDrawerOpen ? 'syncPage.continuePos' : 'syncPage.continueCashDrawer')}
                 </Button>
               </>
             )}

@@ -20,7 +20,7 @@ export function publicTab(tab, items = [], { given } = {}) {
     status: tab.status,
     mode: tab.mode,
     cashDrawerId: tab.cashDrawerId,
-    exchangeInvoiceId: tab.exchangeInvoiceId || null,
+    exchangeInvoiceId: tab.exchangeInvoiceUid || null,
     exchangedCredit: isExchange ? tab.exchangedCredit || 0 : 0,
     exchangedFingerprint: isExchange ? tab.exchangedFingerprint || null : null,
     exchangedItemIds,

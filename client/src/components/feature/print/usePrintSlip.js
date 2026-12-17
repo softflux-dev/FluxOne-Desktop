@@ -77,7 +77,7 @@ export function usePrintSlip() {
       })
 
       doc.addImage(imgData, 'PNG', SLIP_PAD_MM, SLIP_PAD_MM, contentWidth, contentHeight)
-      doc.save(`${invoice.id}.pdf`)
+      doc.save(`${invoice.invoiceUid || 'invoice'}.pdf`)
 
       toast.success('PDF saved')
     } catch (err) {
@@ -105,7 +105,7 @@ export function usePrintSlip() {
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        a.download = `${invoice.id}.png`
+        a.download = `${invoice.invoiceUid || 'invoice'}.png`
         document.body.appendChild(a)
         a.click()
         document.body.removeChild(a)

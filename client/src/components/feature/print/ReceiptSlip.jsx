@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { STORE_PROFILE } from '@/config/products'
 import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
 import { useSlipLogo } from '@/lib/slipLogo'
+import { InvoiceBarcode } from '@/components/feature/invoices/InvoiceIdentifiers'
 import {
   isPolicyTitleList,
   normalizeStoreForSlip,
@@ -41,44 +42,6 @@ function lineAmount(item) {
     return Number(item.lineTotal)
   }
   return Number(item.unitPrice || 0) * Number(item.qty || 0)
-}
-
-// Code 39 wide-element masks for the invoice alphabet and start/stop sentinel.
-const CODE_39 = {
-  0: 0x034, 1: 0x121, 2: 0x061, 3: 0x160, 4: 0x031,
-  5: 0x130, 6: 0x070, 7: 0x025, 8: 0x124, 9: 0x064,
-  A: 0x109, F: 0x058, L: 0x043, S: 0x046, X: 0x091,
-  '-': 0x085, '*': 0x094,
-}
-
-function SlipBarcode({ value }) {
-  if (!/^FLX-SAL-\d{5}$/.test(value)) return null
-
-  const quietZone = 10
-  const bars = []
-  let x = quietZone
-  for (const character of `*${value}*`) {
-    const pattern = CODE_39[character]
-    for (let element = 0; element < 9; element += 1) {
-      const width = (pattern & (1 << (8 - element))) === 0 ? 1 : 2
-      if (element % 2 === 0) bars.push({ x, width })
-      x += width
-    }
-    x += 1 // narrow space between characters
-  }
-  return (
-    <svg
-      className="mx-auto block h-10 w-full max-w-[244px]"
-      viewBox={`0 0 ${x - 1 + quietZone} 40`}
-      role="img"
-      aria-label={value}
-      shapeRendering="crispEdges"
-    >
-      {bars.map((bar) => (
-        <rect key={bar.x} x={bar.x} width={bar.width} height="40" fill="black" />
-      ))}
-    </svg>
-  )
 }
 
 // Table rows html2canvas mein flex justify-between se behtar render hoti hain
@@ -225,7 +188,11 @@ export default function ReceiptSlip({ invoice, store }) {
         style={{ tableLayout: 'fixed' }}
       >
         <tbody>
-          <SlipRow label={t('receipt.metaTransaction')} value={invoice.id} />
+          <SlipRow label={t('invoices.colInvoiceId')} value={<bdi className="break-all">{invoice.invoiceUid}</bdi>} bold />
+          <SlipRow label={t('invoices.saleId')} value={<bdi className="break-all">{invoice.saleNumber || t('invoices.pendingSaleId')}</bdi>} />
+          {invoice.originalInvoiceId ? (
+            <SlipRow label={t('invoices.parentInvoiceId')} value={<bdi>{invoice.originalInvoiceId}</bdi>} />
+          ) : null}
           <SlipRow
             label={t('receipt.metaDate')}
             value={format(createdAt, 'd MMM yyyy, h:mm a')}
@@ -435,10 +402,10 @@ export default function ReceiptSlip({ invoice, store }) {
           {t('receipt.thankYouSub')}
         </p>
         <div className="mt-3">
-          <SlipBarcode value={invoice.id} />
+          <InvoiceBarcode invoiceUid={invoice.invoiceUid} />
         </div>
-        <p className="mt-1.5 text-[11px] text-neutral-700">
-          {t('receipt.receiptNo', { id: invoice.id })}
+        <p className="mt-1.5 break-all text-[11px] text-neutral-700" dir="ltr">
+          {invoice.invoiceUid}
         </p>
         {typeLabel ? (
           <p className="mt-1 text-[10px] text-neutral-400">

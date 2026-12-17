@@ -4,6 +4,7 @@ import { money } from '../shared/utils/money.util.js';
 import { publicTab, requireDrawer } from '../shared/utils/sale.util.js';
 import { lineFingerprint } from '../shared/utils/fingerprint.js';
 import { snapshotLine } from '../shared/utils/exchange.util.js';
+import { INVOICE_TYPE } from '../config/constants.js';
 import * as invoiceModel from '../models/invoice.model.js';
 import * as exchangeModel from '../models/exchange.model.js';
 import * as saleModel from '../models/sale.model.js';
@@ -15,9 +16,10 @@ export function start(req, res) {
       req.auth.employeeId,
       'Open cash drawer before starting an exchange'
     );
-    const invoiceId = req.params.id;
-    const invoice = invoiceModel.findById(invoiceId);
+    const invoice = invoiceModel.findByUid(req.params.id);
     if (!invoice) return error(res, 'Invoice not found', 404);
+    if (invoice.type === INVOICE_TYPE.RETURN) return error(res, 'Cannot exchange a returned invoice', 400);
+    const invoiceId = invoice.id;
 
     const allItems = invoiceModel.listItems(invoiceId);
     const remaining = allItems.filter((i) => !i.isReturned);
@@ -71,7 +73,7 @@ export function start(req, res) {
       const cartItems = saleModel.listItems(tab.id);
       return {
         tab: publicTab(tab, cartItems, { given }),
-        invoiceId,
+        invoiceId: invoice.invoiceUid,
         exchangedCredit,
         exchangedFingerprint,
         given,
@@ -87,10 +89,10 @@ export function start(req, res) {
 // Previous exchange items popup
 export function listByInvoice(req, res) {
   try {
-    const invoice = invoiceModel.findById(req.params.id);
+    const invoice = invoiceModel.findByUid(req.params.id);
     if (!invoice) return error(res, 'Invoice not found', 404);
-    const events = exchangeModel.listByInvoice(req.params.id);
-    return success(res, { invoiceId: invoice.id, events });
+    const events = exchangeModel.listByInvoice(invoice.id);
+    return success(res, { invoiceId: invoice.invoiceUid, events });
   } catch (err) {
     return error(res, err.message || 'Failed to list exchanges', err.statusCode || 500, err.code || null);
   }

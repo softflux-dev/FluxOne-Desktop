@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { connectDb, closeDb } from '../config/database.js';
 import { unifyInvoiceUids } from './migrations/020_unify_invoice_uids.js';
 import { canonicalizeInvoiceOutbox } from './migrations/021_canonical_invoice_outbox.js';
+import { addInvoiceDocuments } from './migrations/026_invoice_documents.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,6 +13,7 @@ const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
 const CODE_MIGRATIONS = {
   '020_unify_invoice_uids.js': unifyInvoiceUids,
   '021_canonical_invoice_outbox.js': canonicalizeInvoiceOutbox,
+  '026_invoice_documents.js': addInvoiceDocuments,
 };
 
 function ensureMigrationsTable(db) {

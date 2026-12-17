@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { usePos } from '@/context/PosContext'
+import { useInvoice } from '@/hooks/useInvoiceActions'
 import ReceiptSlip from '@/components/feature/print/ReceiptSlip'
 import { usePrintSlip } from '@/components/feature/print/usePrintSlip'
 import { PRINT_AREA_ID } from '@/components/feature/print/printArea'
@@ -15,6 +16,8 @@ import {
 export default function ReceiptDialog() {
   const { t } = useTranslation()
   const { receiptInvoice, closeReceipt } = usePos()
+  const { invoice: current } = useInvoice(receiptInvoice?.invoiceUid)
+  const receipt = current ? { ...receiptInvoice, saleNumber: current.saleNumber } : receiptInvoice
   const { savePdf, savePng } = usePrintSlip()
   const open = Boolean(receiptInvoice)
 
@@ -30,15 +33,15 @@ export default function ReceiptDialog() {
         showCloseButton
       >
         <DialogHeader className="shrink-0 pe-8">
-          <DialogTitle className="text-foreground">
-            {t('receipt.dialogTitle', { id: receiptInvoice?.id || '' })}
+          <DialogTitle className="break-words text-foreground">
+            {t('receipt.dialogTitle', { id: receipt?.invoiceUid || '' })}
           </DialogTitle>
         </DialogHeader>
 
         <div className="receipt-scroll min-h-0 flex-1 overscroll-contain">
           <ReceiptSlip
-            invoice={receiptInvoice}
-            store={receiptInvoice?.store}
+            invoice={receipt}
+            store={receipt?.store}
           />
         </div>
 
@@ -48,7 +51,7 @@ export default function ReceiptDialog() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => savePdf(receiptInvoice, PRINT_AREA_ID.receipt)}
+              onClick={() => savePdf(receipt, PRINT_AREA_ID.receipt)}
             >
               Print (PDF)
             </Button>
@@ -57,7 +60,7 @@ export default function ReceiptDialog() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => savePng(receiptInvoice, PRINT_AREA_ID.receipt)}
+              onClick={() => savePng(receipt, PRINT_AREA_ID.receipt)}
             >
               Download (PNG)
             </Button>

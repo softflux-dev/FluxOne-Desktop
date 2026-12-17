@@ -1,9 +1,9 @@
-import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
 import { getInvoiceActions } from '@/lib/invoiceActions'
+import { normalizeInvoiceUid } from '@/lib/mapInvoice'
 import { PATHS } from '@/router/paths'
 import {
   Table,
@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button'
 import EmptyState from '@/components/shared/EmptyState'
 import { TypePill, PaymentStatusPill } from '@/components/feature/invoices/InvoiceStatusPills'
+import { InvoiceIdentifiers } from '@/components/feature/invoices/InvoiceIdentifiers'
 
 const STICKY_ACTIONS =
   'sticky end-0 z-10  dark:shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.45)]'
@@ -27,21 +28,13 @@ const toTime = (value) => {
   return Number.isNaN(ms) ? 0 : ms
 }
 
-// Newest first: by date+time (to the millisecond), then by id as tie-breaker
-const compareLatestFirst = (a, b) => {
-  const diff = toTime(b.createdAt) - toTime(a.createdAt)
-  if (diff !== 0) return diff
-  return String(b.id ?? '').localeCompare(String(a.id ?? ''), undefined, {
-    numeric: true,
-  })
-}
-
 /**
  * Invoice list table — spacious rows matching figma Inovices1 / Inovices2.
  * Rows are sorted latest first (date + time down to the second/millisecond).
  */
 export default function InvoiceTable({
   invoices,
+  candidatesOnly = false,
   emptyMessage,
   onReprint,
   onReturn,
@@ -52,13 +45,7 @@ export default function InvoiceTable({
   const navigate = useNavigate()
   const empty = emptyMessage || t('invoices.emptyFiltersFallback')
 
-  // Copy before sorting so the original array/props are never mutated
-  const sortedInvoices = useMemo(
-    () => [...(invoices || [])].sort(compareLatestFirst),
-    [invoices],
-  )
-
-  if (!sortedInvoices.length) {
+  if (!invoices?.length) {
     return <EmptyState message={empty} />
   }
 
@@ -82,19 +69,20 @@ export default function InvoiceTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {sortedInvoices.map((inv) => {
+          {invoices.map((inv) => {
             const type = inv.type || 'Sale'
             const pay = inv.paymentStatus || 'Paid'
             const created = new Date(toTime(inv.createdAt))
+            const uid = normalizeInvoiceUid(inv.invoiceUid)
             // List rows may omit items — assume returnable unless type is Return
             const actions = getInvoiceActions(inv, { assumeReturnable: true })
             return (
               <TableRow
-                key={inv.id}
+                key={inv.originalInvoiceId ?? inv.invoiceUid}
                 className="hover:bg-[var(--brand-soft)]/40"
               >
                 <TableCell className="px-3 py-3.5">
-                  <strong>{inv.id}</strong>
+                  <InvoiceIdentifiers invoice={inv} className="max-w-44" showInvoiceLabel={false} />
                 </TableCell>
                 <TableCell className="px-3 py-3.5 whitespace-normal">
                   <span className="block leading-snug">
@@ -138,18 +126,18 @@ export default function InvoiceTable({
                   className={`px-3 py-3.5 whitespace-normal ${STICKY_ACTIONS}`}
                 >
                   <div className="flex min-w-[160px] flex-wrap gap-1.5">
-                    {actions.view ? (
+                    {uid && actions.view ? (
                       <Button
                         type="button"
                         size="xs"
                         variant="outline"
                         className="cursor-pointer"
-                        onClick={() => navigate(PATHS.invoiceDetail(inv.id))}
+                        onClick={() => navigate(PATHS.invoiceDetail(uid))}
                       >
                         {t('invoices.actionView')}
                       </Button>
                     ) : null}
-                    {actions.print ? (
+                    {uid && !candidatesOnly && actions.print ? (
                       <Button
                         type="button"
                         size="xs"
@@ -160,7 +148,7 @@ export default function InvoiceTable({
                         {t('invoices.actionPrint')}
                       </Button>
                     ) : null}
-                    {actions.exchange ? (
+                    {uid && !candidatesOnly && actions.exchange ? (
                       <Button
                         type="button"
                         size="xs"
@@ -171,7 +159,7 @@ export default function InvoiceTable({
                         {t('invoices.actionExchange')}
                       </Button>
                     ) : null}
-                    {actions.prevExchange ? (
+                    {uid && !candidatesOnly && actions.prevExchange ? (
                       <Button
                         type="button"
                         size="xs"
@@ -182,7 +170,7 @@ export default function InvoiceTable({
                         {t('invoices.actionPrevExchange')}
                       </Button>
                     ) : null}
-                    {actions.return ? (
+                    {uid && !candidatesOnly && actions.return ? (
                       <Button
                         type="button"
                         size="xs"

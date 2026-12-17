@@ -25,6 +25,7 @@ import * as catalogModel from '../models/catalog.model.js';
 import * as invoiceModel from '../models/invoice.model.js';
 import { snapshotLine } from '../shared/utils/exchange.util.js';
 import { checkoutExchange } from '../modules/pos/checkoutExchange.js';
+import { printPayload, publicInvoiceDetail, publicItem } from '../shared/utils/invoice.util.js';
 import * as outboxHooks from '../modules/sync/outboxHooks.js';
 import * as posCounterModel from '../models/posCounter.model.js';
 
@@ -40,7 +41,7 @@ function givenForExchangeTab(tab) {
   const idSet = new Set(ids);
   return invoiceModel
     .listItems(tab.exchangeInvoiceId)
-    .filter((line) => idSet.has(line.id))
+    .filter((line) => idSet.has(line.id) && !line.isReturned)
     .map(snapshotLine);
 }
 
@@ -237,16 +238,18 @@ export function checkout(req, res) {
     }
     const changeDue = money(tendered - bill.total);
 
-    const result = saleModel.runTx(() => {
+    const result = invoiceModel.runTx(() => {
+      if (!saleModel.findOpenTab(tab.id, req.auth.employeeId)) {
+        throw Object.assign(new Error('Sale tab is closed'), { statusCode: 409 });
+      }
       for (const line of bill.lineDetails) {
         saleModel.assertAndDecrementStock(line.productId, line.qty);
       }
-
-      const invoiceId = saleModel.nextInvoiceId();
-      saleModel.insertSaleInvoice({
-        id: invoiceId,
+      const counter = posCounterModel.resolveCounterForSync();
+      const invoice = invoiceModel.insertInvoice({
         cashDrawerId: drawer.id,
         employeeId: req.auth.employeeId,
+        counterId: counter?.id ?? null,
         type: INVOICE_TYPE.SALE,
         paymentStatus: PAYMENT_STATUS.PAID,
         itemCount: bill.lineDetails.length,
@@ -258,24 +261,12 @@ export function checkout(req, res) {
         changeDue,
         netDue: 0,
       });
+      const invoiceId = invoice.id;
 
       const saleItems = [];
       for (const line of bill.lineDetails) {
-        const itemId = uuid();
-        saleItems.push({
-          id: itemId,
-          productId: line.productId,
-          sku: line.sku,
-          name: line.name,
-          variantLabel: line.variantLabel || null,
-          qty: line.qty,
-          unitPrice: line.unitPrice,
-          discount: line.discount || 0,
-          tax: line.lineTax,
-          lineTotal: line.lineTotal,
-        });
-        saleModel.insertSaleInvoiceItem({
-          id: itemId,
+        const item = {
+          id: uuid(),
           invoiceId,
           productId: line.productId,
           sku: line.sku,
@@ -286,7 +277,9 @@ export function checkout(req, res) {
           discount: line.discount || 0,
           tax: line.lineTax,
           lineTotal: line.lineTotal,
-        });
+        };
+        invoiceModel.insertItem(item);
+        saleItems.push(item);
         saleModel.insertSaleInventory({
           id: uuid(),
           productId: line.productId,
@@ -297,7 +290,7 @@ export function checkout(req, res) {
       }
 
       for (const tax of bill.taxes) {
-        saleModel.insertSaleInvoiceTax({
+        invoiceModel.insertTax({
           id: uuid(),
           invoiceId,
           taxRuleId: tax.id,
@@ -338,49 +331,24 @@ export function checkout(req, res) {
         source: NOTIFICATION_SOURCE.SYSTEM,
         audience: NOTIFICATION_AUDIENCE.CASHIER,
         title: 'Sale completed',
-        body: `Invoice ${invoiceId} — ${moneyText(bill.total)}`,
+        body: `Invoice ${invoice.invoiceUid} — ${moneyText(bill.total)}`,
       });
 
       outboxHooks.queueSaleEvent({
-        invoice: {
-          id: invoiceId,
-          employeeId: req.auth.employeeId,
-          type: INVOICE_TYPE.SALE,
-          paymentMethod: 'cash',
-          subtotal: bill.afterDiscount,
-          discount: bill.discountTotal,
-          tax: bill.taxTotal,
-          total: bill.total,
-          tendered,
-          changeDue,
-          netDue: 0,
-        },
+        invoice,
         items: saleItems,
         taxes: bill.taxes,
         employee: { id: req.auth.employeeId },
-        counter: posCounterModel.resolveCounterForSync(),
+        counter,
       });
 
-      const bundle = saleModel.getInvoiceBundle(invoiceId);
+      const bundle = invoiceModel.getBundle(invoiceId);
       return {
-        invoice: bundle.invoice,
-        items: bundle.items,
+        invoice: publicInvoiceDetail(invoice),
+        items: bundle.items.map(publicItem),
         taxes: bundle.taxes,
         store: bundle.store,
-        print: {
-          invoiceId,
-          type: bundle.invoice.type,
-          paymentStatus: bundle.invoice.paymentStatus,
-          createdAt: bundle.invoice.createdAt,
-          items: bundle.items,
-          subtotal: bundle.invoice.subtotal,
-          discount: bundle.invoice.discount,
-          tax: bundle.invoice.tax,
-          total: bundle.invoice.total,
-          tendered: bundle.invoice.tendered,
-          changeDue: bundle.invoice.changeDue,
-          store: bundle.store,
-        },
+        print: printPayload(bundle),
         closedTabId: tab.id,
         newTab: publicTab(newTab, []),
       };

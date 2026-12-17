@@ -1,7 +1,10 @@
 /**
  * Invoices � list, detail, print payload, header updates, history
  */
+import { randomUUID } from 'node:crypto';
 import { connectDb } from '../config/database.js';
+import { getCompanyPrefix } from './store.model.js';
+import { formatSaleNumber, isPublicInvoiceId, isSaleNumber, MAX_INVOICE_SEQUENCE, withFreshInvoiceUid } from '../shared/utils/invoiceUid.js';
 import {
   invoiceShopWindow,
   shopLocalCreatedAt,
@@ -9,6 +12,10 @@ import {
 
 const INVOICE_FIELDS = `
   i.id,
+  i.invoice_uid AS invoiceUid,
+  i.sale_number AS saleNumber,
+  i.parent_invoice_uid AS parentInvoiceUid,
+  i.document_kind AS documentKind,
   i.cash_drawer_id AS cashDrawerId,
   i.employee_id AS employeeId,
   i.type,
@@ -22,14 +29,31 @@ const INVOICE_FIELDS = `
   i.change_due AS changeDue,
   i.net_due AS netDue,
   i.original_invoice_id AS originalInvoiceId,
+  i.counter_id AS counterId,
+  i.payment_method AS paymentMethod,
   i.created_at AS createdAt
 `;
 
+const EXCHANGE_COUNT = `(
+  SELECT COUNT(*) FROM exchange_events ee JOIN invoices adjusted ON adjusted.id = ee.invoice_id
+  WHERE adjusted.id = i.id OR adjusted.original_invoice_id = i.id
+     OR adjusted.parent_invoice_uid = i.invoice_uid
+)`;
+
 export function runTx(fn) {
-  return connectDb().transaction(fn)();
+  return connectDb().transaction(fn).immediate();
 }
 
 export function findById(id) {
+  return findInvoice('id', id);
+}
+
+export function findByUid(uid) {
+  const normalized = typeof uid === 'string' ? uid.trim().toUpperCase() : '';
+  return isPublicInvoiceId(normalized) ? findInvoice('invoice_uid', normalized) : null;
+}
+
+function findInvoice(column, value) {
   const db = connectDb();
   return (
     db
@@ -37,21 +61,17 @@ export function findById(id) {
         `
       SELECT ${INVOICE_FIELDS},
              e.name AS employeeName,
-             (
-               SELECT COUNT(*)
-               FROM exchange_events ee
-               WHERE ee.invoice_id = i.id
-             ) AS exchangeCount
+             ${EXCHANGE_COUNT} AS exchangeCount
       FROM invoices i
       LEFT JOIN employees e ON e.id = i.employee_id
-      WHERE i.id = ?
+      WHERE i.${column} = ?
     `
       )
-      .get(id) || null
+      .get(value) || null
   );
 }
 
-export function listItems(invoiceId) {
+export function listItems(invoiceId, { includeAllocations = true } = {}) {
   const db = connectDb();
   return db
     .prepare(
@@ -59,13 +79,16 @@ export function listItems(invoiceId) {
     SELECT id, invoice_id AS invoiceId, product_id AS productId, sku, name, 
            variant_label AS variantLabel, qty,
            unit_price AS unitPrice, discount, tax, line_total AS lineTotal,
-           is_returned AS isReturned, original_item_id AS originalItemId
-    FROM invoice_items
+           CASE WHEN is_returned = 1 OR (? AND EXISTS (
+             SELECT 1 FROM invoice_items allocation
+             WHERE allocation.original_item_id = line.id AND allocation.is_returned = 1
+           )) THEN 1 ELSE 0 END AS isReturned, original_item_id AS originalItemId
+    FROM invoice_items line
     WHERE invoice_id = ?
     ORDER BY rowid ASC
   `
     )
-    .all(invoiceId)
+    .all(Number(includeAllocations), invoiceId)
     .map((row) => ({
       ...row,
       isReturned: Boolean(row.isReturned),
@@ -127,52 +150,45 @@ export function insertHistory(row) {
   ).run(row);
 }
 
-export function updateHeader(row) {
-  const db = connectDb();
-  db.prepare(
-    `
-    UPDATE invoices SET
-      type = @type,
-      payment_status = @paymentStatus,
-      item_count = @itemCount,
-      subtotal = @subtotal,
-      discount = @discount,
-      tax = @tax,
-      total = @total,
-      tendered = @tendered,
-      change_due = @changeDue,
-      net_due = @netDue
-    WHERE id = @id
-  `
-  ).run(row);
+function nextSaleNumber(db) {
+  const prefix = getCompanyPrefix();
+  // Unlinked stores can issue a receipt by Invoice ID while the Sale ID is pending.
+  if (!prefix) return null;
+  const counter = db.prepare(`
+    UPDATE id_counters SET last_value = last_value + 1
+    WHERE name = 'invoice' AND last_value >= 0 AND last_value < ?
+    RETURNING last_value AS sequence
+  `).get(MAX_INVOICE_SEQUENCE);
+  if (!counter) throw Object.assign(new Error('Sale ID counter is missing or exhausted.'), { statusCode: 409 });
+  return formatSaleNumber(prefix, counter.sequence);
 }
 
-export function markItemReturned(itemId, invoiceId) {
+export function insertInvoice(row, generateUid) {
   const db = connectDb();
-  return (
-    db
-      .prepare(
-        `
-      UPDATE invoice_items SET is_returned = 1
-      WHERE id = ? AND invoice_id = ? AND is_returned = 0
-    `
-      )
-      .run(itemId, invoiceId).changes > 0
-  );
-}
-
-export function deleteItem(itemId, invoiceId) {
-  const db = connectDb();
-  return (
-    db
-      .prepare(`DELETE FROM invoice_items WHERE id = ? AND invoice_id = ?`)
-      .run(itemId, invoiceId).changes > 0
-  );
-}
-
-export function deleteTaxes(invoiceId) {
-  const db = connectDb();
-  db.prepare(`DELETE FROM invoice_taxes WHERE invoice_id = ?`).run(invoiceId);
+  const id = randomUUID();
+  let saleNumber;
+  if (row.type === 'Sale' && !row.parentInvoiceUid) {
+    saleNumber = nextSaleNumber(db);
+  } else {
+    const parent = db.prepare(`SELECT sale_number AS saleNumber FROM invoices
+      WHERE invoice_uid = ? AND parent_invoice_uid IS NULL`).get(row.parentInvoiceUid ?? null);
+    if (!parent) throw Object.assign(new Error('Original sale not found'), { statusCode: 409 });
+    saleNumber = parent.saleNumber;
+  }
+  const insert = db.prepare(`
+    INSERT INTO invoices (
+      id, invoice_uid, sale_number, parent_invoice_uid, original_invoice_id,
+      cash_drawer_id, employee_id, counter_id, type, payment_status,
+      item_count, subtotal, discount, tax, total, tendered, change_due, net_due
+    ) VALUES (
+      @id, @invoiceUid, @saleNumber, @parentInvoiceUid, @originalInvoiceId,
+      @cashDrawerId, @employeeId, @counterId, @type, @paymentStatus,
+      @itemCount, @subtotal, @discount, @tax, @total, @tendered, @changeDue, @netDue
+    ) ON CONFLICT(invoice_uid) DO NOTHING RETURNING invoice_uid
+  `);
+  const params = { parentInvoiceUid: null, originalInvoiceId: null, counterId: null, ...row, id, saleNumber };
+  withFreshInvoiceUid((invoiceUid) => insert.get({ ...params, invoiceUid }), generateUid);
+  return findById(id);
 }
 
 export function insertItem(row) {
@@ -180,14 +196,14 @@ export function insertItem(row) {
   db.prepare(
     `
     INSERT INTO invoice_items (
-      id, invoice_id, product_id, sku, name, qty,
-      unit_price, discount, tax, line_total, is_returned
+      id, invoice_id, product_id, sku, name, variant_label, qty,
+      unit_price, discount, tax, line_total, is_returned, original_item_id
     ) VALUES (
-      @id, @invoiceId, @productId, @sku, @name, @qty,
-      @unitPrice, @discount, @tax, @lineTotal, 0
+      @id, @invoiceId, @productId, @sku, @name, @variantLabel, @qty,
+      @unitPrice, @discount, @tax, @lineTotal, @isReturned, @originalItemId
     )
   `
-  ).run(row);
+  ).run({ variantLabel: null, isReturned: 0, originalItemId: null, ...row });
 }
 
 export function insertTax(row) {
@@ -200,19 +216,36 @@ export function insertTax(row) {
   ).run(row);
 }
 
-export function getBundle(invoiceId) {
-  const invoice = findById(invoiceId);
+export function getBundleByUid(uid, options) {
+  return invoiceBundle(findByUid(uid), options);
+}
+
+export function getBundle(invoiceId, options) {
+  return invoiceBundle(findById(invoiceId), options);
+}
+
+function invoiceBundle(invoice, options) {
   if (!invoice) return null;
+  const { id } = invoice;
   return {
     invoice,
-    items: listItems(invoiceId),
-    taxes: listTaxes(invoiceId),
+    items: listItems(id, options),
+    taxes: listTaxes(id),
     store: getStoreProfile(),
-    history: listHistory(invoiceId),
+    history: listHistory(id).map((row) => ({ ...row, invoiceId: invoice.invoiceUid })),
   };
 }
 
-export function listInvoices({ date, timeFrom, timeTo, q } = {}) {
+export function listChildInvoices(invoice) {
+  return connectDb().prepare(`
+    SELECT ${INVOICE_FIELDS}
+    FROM invoices i
+    WHERE i.id <> @id AND i.parent_invoice_uid = @rootUid
+    ORDER BY julianday(i.created_at) DESC, i.rowid DESC
+  `).all({ id: invoice.id, rootUid: invoice.parentInvoiceUid ?? invoice.invoiceUid });
+}
+
+export function listInvoices({ date, timeFrom, timeTo, q } = {}, { includeHistory = false } = {}) {
   const clauses = [];
   const params = {};
   const localAt = shopLocalCreatedAt('i');
@@ -228,24 +261,38 @@ export function listInvoices({ date, timeFrom, timeTo, q } = {}) {
     clauses.push(`time(${localAt}) >= time(@tf) AND time(${localAt}) <= time(@tt)`);
   }
 
-  if (q) {
-    clauses.push('i.id LIKE @q COLLATE NOCASE');
+  if (q && isSaleNumber(q.toUpperCase())) {
+    clauses.push('(i.sale_number = @reference OR i.id = @reference)');
+    params.reference = q.toUpperCase();
+  } else if (q) {
+    clauses.push('(i.invoice_uid LIKE @q OR i.sale_number LIKE @q)');
     params.q = `%${q}%`;
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  const familyKey = 'COALESCE(i.parent_invoice_uid, i.invoice_uid)';
+  const history = includeHistory && where;
   const db = connectDb();
   return db
     .prepare(
       `
-      SELECT i.id, i.created_at AS createdAt, i.item_count AS itemCount,
+      ${history ? `WITH matching AS (
+        SELECT i.id, ${familyKey} AS familyUid FROM invoices i ${where}
+      ), families AS (SELECT DISTINCT familyUid FROM matching)` : ''}
+      SELECT i.id, i.invoice_uid AS invoiceUid, i.sale_number AS saleNumber,
+             i.parent_invoice_uid AS parentInvoiceUid, i.document_kind AS documentKind,
+             i.created_at AS createdAt,
+             i.item_count - (
+               SELECT COUNT(*) FROM invoice_items line
+               WHERE line.invoice_id = i.id AND line.is_returned = 0 AND EXISTS (
+                 SELECT 1 FROM invoice_items allocation
+                 WHERE allocation.original_item_id = line.id AND allocation.is_returned = 1
+               )
+             ) AS itemCount,
              i.subtotal, i.discount, i.tax, i.total, i.type,
              i.payment_status AS paymentStatus,
-             (
-               SELECT COUNT(*)
-               FROM exchange_events ee
-               WHERE ee.invoice_id = i.id
-             ) AS exchangeCount,
+             ${history ? 'matching.id IS NOT NULL' : '1'} AS matchesFilters,
+             ${EXCHANGE_COUNT} AS exchangeCount,
              (
                SELECT GROUP_CONCAT(
                  CASE 
@@ -255,12 +302,13 @@ export function listInvoices({ date, timeFrom, timeTo, q } = {}) {
                  END, ', '
                )
                FROM invoice_items ii
-               WHERE ii.invoice_id = i.id AND ii.is_returned = 0
+               WHERE ii.invoice_id = i.id AND (i.type = 'Return' OR ii.is_returned = 0)
              ) AS items
       FROM invoices i
-      ${where}
+      ${history ? `JOIN families ON families.familyUid = ${familyKey}
+        LEFT JOIN matching ON matching.id = i.id` : where}
       -- created_at mixes 'YYYY-MM-DD HH:MM:SS' (this till) and ISO 'T…Z' (restored from cloud): sort by time, not text
-      ORDER BY julianday(i.created_at) DESC, i.id DESC
+      ORDER BY julianday(i.created_at) DESC, i.rowid DESC
     `
     )
     .all(params)
