@@ -196,20 +196,17 @@ export function requeueFailed() {
 /** Compact rows for GET /sync/status (UI + terminal diagnosis). */
 export function listFailedSummaries(limit = 10) {
   return listFailed(limit).map((row) => {
-    let invoiceId = null;
     let saleNumber = null;
     try {
       const payload =
         typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-      invoiceId = payload?.invoiceId ?? payload?.saleNumber ?? null;
-      saleNumber = payload?.saleNumber ?? payload?.sale_number ?? invoiceId;
+      saleNumber = payload?.saleNumber ?? null;
     } catch {
       // keep nulls
     }
     return {
       clientEventId: row.clientEventId,
       eventType: row.eventType,
-      invoiceId,
       saleNumber,
       retryCount: Number(row.retryCount) || 0,
       attempts: Number(row.retryCount) || 0,

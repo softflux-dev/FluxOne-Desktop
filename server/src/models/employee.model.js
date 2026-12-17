@@ -10,14 +10,30 @@ const EMPLOYEE_FIELDS = `
   role,
   email,
   picture_url AS pictureUrl,
-  is_active AS isActive
+  branch_id AS branchId,
+  cashier_profile AS profile,
+  is_active AS cloudActive,
+  local_blocked AS localBlocked,
+  (is_active = 1 AND local_blocked = 0) AS isActive
 `;
+
+function employeeWithProfile(row) {
+  const { profile, ...employee } = row;
+  return { ...employee, cashierProfile: JSON.parse(profile), isActive: Boolean(row.isActive) };
+}
 
 export function runTx(fn) {
   return connectDb().transaction(fn)();
 }
 
-export function listEmployees(role) {
+export function getBranchStaffRoster(branchId) {
+  const row = connectDb().prepare(
+    'SELECT staff_json FROM branch_staff_roster WHERE branch_id = ?'
+  ).get(branchId);
+  return row ? JSON.parse(row.staff_json) : null;
+}
+
+export function listEmployees(role, branchId) {
   const db = connectDb();
   const rows = role
     ? db
@@ -25,21 +41,22 @@ export function listEmployees(role) {
           `
       SELECT ${EMPLOYEE_FIELDS}
       FROM employees
-      WHERE role = ?
-      ORDER BY name ASC
+      WHERE role = ? AND branch_id = ?
+      ORDER BY name COLLATE NOCASE, id
     `
         )
-        .all(role)
+        .all(role, branchId)
     : db
         .prepare(
           `
       SELECT ${EMPLOYEE_FIELDS}
       FROM employees
-      ORDER BY role ASC, name ASC
+      WHERE branch_id = ?
+      ORDER BY role ASC, name COLLATE NOCASE, id
     `
         )
-        .all();
-  return rows.map((row) => ({ ...row, isActive: Boolean(row.isActive) }));
+        .all(branchId);
+  return rows.map(employeeWithProfile);
 }
 
 export function findEmployeeById(id) {
@@ -55,7 +72,7 @@ export function findEmployeeById(id) {
     )
     .get(id);
   if (!row) return null;
-  return { ...row, isActive: Boolean(row.isActive) };
+  return employeeWithProfile(row);
 }
 
 export function getCurrentCashier() {
@@ -64,7 +81,8 @@ export function getCurrentCashier() {
     .prepare(
       `
     SELECT e.id, e.user_id AS userId, e.name, e.role, e.email,
-           e.picture_url AS pictureUrl, e.is_active AS isActive,
+           e.picture_url AS pictureUrl, e.branch_id AS branchId,
+           (e.is_active = 1 AND e.local_blocked = 0) AS isActive,
            a.assigned_at AS assignedAt, a.assigned_by AS assignedBy,
            ab.name AS assignedByName
     FROM assigned_cashier a
@@ -94,18 +112,19 @@ export function assignCashier({ employeeId, assignedBy }) {
   return getCurrentCashier();
 }
 
-export function listActiveCashiers() {
+export function listActiveCashiers(branchId = null) {
   const db = connectDb();
   return db
     .prepare(
       `
     SELECT id, user_id AS userId, name, role, picture_url AS pictureUrl
     FROM employees
-    WHERE role = 'cashier' AND is_active = 1
+    WHERE role = 'cashier' AND is_active = 1 AND local_blocked = 0
+      AND (? IS NULL OR branch_id = ?)
     ORDER BY name ASC
   `
     )
-    .all();
+    .all(branchId, branchId);
 }
 
 export function updateEmployee(id, patch = {}) {
@@ -123,14 +142,12 @@ export function updateEmployee(id, patch = {}) {
           ? null
           : String(patch.pictureUrl).trim()
         : existing.pictureUrl,
-    isActive:
+    localBlocked:
       patch.isActive !== undefined
         ? patch.isActive
-          ? 1
-          : 0
-        : existing.isActive
-          ? 1
-          : 0,
+          ? 0
+          : 1
+        : existing.localBlocked,
   };
 
   if (!next.name) {
@@ -163,7 +180,7 @@ export function updateEmployee(id, patch = {}) {
       name = @name,
       user_id = @userId,
       picture_url = @pictureUrl,
-      is_active = @isActive,
+      local_blocked = @localBlocked,
       updated_at = datetime('now')
     WHERE id = @id
   `

@@ -43,35 +43,41 @@ function lineAmount(item) {
   return Number(item.unitPrice || 0) * Number(item.qty || 0)
 }
 
-// Simple thermal-style bars — invoice id se pattern, koi barcode lib nahi
+// Code 39 wide-element masks for the invoice alphabet and start/stop sentinel.
+const CODE_39 = {
+  0: 0x034, 1: 0x121, 2: 0x061, 3: 0x160, 4: 0x031,
+  5: 0x130, 6: 0x070, 7: 0x025, 8: 0x124, 9: 0x064,
+  A: 0x109, F: 0x058, L: 0x043, S: 0x046, X: 0x091,
+  '-': 0x085, '*': 0x094,
+}
+
 function SlipBarcode({ value }) {
-  const seed = String(value || 'FLUXONE')
+  if (!/^FLX-SAL-\d{5}$/.test(value)) return null
+
+  const quietZone = 10
   const bars = []
-  for (let i = 0; i < seed.length * 4; i += 1) {
-    const code = seed.charCodeAt(i % seed.length) + i
-    bars.push({
-      key: i,
-      wide: code % 3 === 0,
-      gap: code % 5 === 0,
-    })
+  let x = quietZone
+  for (const character of `*${value}*`) {
+    const pattern = CODE_39[character]
+    for (let element = 0; element < 9; element += 1) {
+      const width = (pattern & (1 << (8 - element))) === 0 ? 1 : 2
+      if (element % 2 === 0) bars.push({ x, width })
+      x += width
+    }
+    x += 1 // narrow space between characters
   }
   return (
-    <div
-      className="mx-auto flex h-10 max-w-[220px] items-end justify-center overflow-hidden"
-      aria-hidden
-      style={{ gap: 1 }}
+    <svg
+      className="mx-auto block h-10 w-full max-w-[244px]"
+      viewBox={`0 0 ${x - 1 + quietZone} 40`}
+      role="img"
+      aria-label={value}
+      shapeRendering="crispEdges"
     >
       {bars.map((bar) => (
-        <span
-          key={bar.key}
-          className="shrink-0 bg-black"
-          style={{
-            width: bar.wide ? 2.5 : 1.25,
-            height: bar.gap ? '70%' : '100%',
-          }}
-        />
+        <rect key={bar.x} x={bar.x} width={bar.width} height="40" fill="black" />
       ))}
-    </div>
+    </svg>
   )
 }
 

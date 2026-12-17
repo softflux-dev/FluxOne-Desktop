@@ -18,6 +18,8 @@ import {
   splitCloudCategories,
 } from './mappers.js';
 import { isBcryptPasswordHash } from '../../shared/utils/passwordHash.js';
+import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
+import { isUuid } from './syncErrorCodes.js';
 
 export function runApplyTransaction(fn) {
   return connectDb().transaction(fn)();
@@ -108,7 +110,15 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
     }
     counts.users = applyUsers(db, snapshot.users, {
       usersProvided: snapshot.usersProvided,
+      branchId: snapshot.branch?.id ?? syncMetaModel.getSyncMeta()?.branchId,
     });
+    if (data.branchStaffRoster) {
+      const { branchId, staff } = data.branchStaffRoster;
+      db.prepare(`
+        INSERT INTO branch_staff_roster (branch_id, staff_json) VALUES (?, ?)
+        ON CONFLICT(branch_id) DO UPDATE SET staff_json = excluded.staff_json
+      `).run(branchId, JSON.stringify(staff));
+    }
     const categoryCounts = applyCategories(db, snapshot.categories);
     counts.categories = categoryCounts.categories;
     counts.subcategories = categoryCounts.subcategories;
@@ -143,10 +153,10 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
       snapshot.products
     );
     counts.counters = applyCounters(db, snapshot.counters);
-    applyStoreProfile(db, snapshot.company, snapshot.branch, snapshot.policies);
+    const tenantId = snapshot.tenant?.id ?? snapshot.tenant?.tenantId ?? null;
+    applyStoreProfile(db, snapshot.company, snapshot.branch, snapshot.policies, tenantId);
     counts.notifications = applyCloudNotifications(db, snapshot.notifications);
 
-    const tenantId = snapshot.tenant?.id ?? snapshot.tenant?.tenantId ?? null;
     const branchId = snapshot.branch?.id ?? snapshot.branch?.branchId ?? null;
     const pullAt = new Date().toISOString();
     // Prefer cloud syncVersion as delta cursor
@@ -181,13 +191,13 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
   return counts;
 }
 
-function applyUsers(db, users = [], { usersProvided = false } = {}) {
+function applyUsers(db, users = [], { usersProvided = false, branchId } = {}) {
   const stmt = db.prepare(
     `
     INSERT INTO employees (
-      id, user_id, name, role, email, password_hash, picture_url, is_active, branch_name
+      id, user_id, name, role, email, password_hash, picture_url, is_active, branch_name, branch_id, cashier_profile
     ) VALUES (
-      @id, @userId, @name, @role, @email, @passwordHash, @pictureUrl, @isActive, @branchName
+      @id, @userId, @name, @role, @email, @passwordHash, @pictureUrl, @isActive, @branchName, @branchId, COALESCE(@profile, '{}')
     )
     ON CONFLICT(id) DO UPDATE SET
       user_id = excluded.user_id,
@@ -199,9 +209,11 @@ function applyUsers(db, users = [], { usersProvided = false } = {}) {
         THEN excluded.password_hash
         ELSE employees.password_hash
       END,
-      picture_url = excluded.picture_url,
+      picture_url = COALESCE(excluded.picture_url, employees.picture_url),
       is_active = excluded.is_active,
       branch_name = COALESCE(excluded.branch_name, employees.branch_name),
+      branch_id = COALESCE(excluded.branch_id, employees.branch_id),
+      cashier_profile = COALESCE(@profile, employees.cashier_profile),
       updated_at = datetime('now')
   `
   );
@@ -211,6 +223,7 @@ function applyUsers(db, users = [], { usersProvided = false } = {}) {
   for (const user of users) {
     const row = mapCloudUserToEmployee(user);
     if (!row) continue;
+    if (branchId && row.branchId && row.branchId !== branchId) continue;
     keepActiveIds.push(row.id);
 
     const incomingHash = isBcryptPasswordHash(row.passwordHash)
@@ -231,18 +244,20 @@ function applyUsers(db, users = [], { usersProvided = false } = {}) {
       passwordHash: incomingHash ?? existingHash ?? existing?.passwordHash ?? '',
       pictureUrl: row.pictureUrl ?? null,
       branchName: row.branchName ?? null,
+      branchId: row.branchId ?? branchId ?? null,
+      profile: row.role === 'cashier' && user.cashierProfile ? JSON.stringify(user.cashierProfile) : null,
     });
     count += 1;
   }
 
   if (usersProvided) {
-    deactivateMissingSyncedEmployees(db, keepActiveIds);
+    deactivateMissingSyncedEmployees(db, keepActiveIds, branchId ?? null);
   }
 
   return count;
 }
 
-function deactivateMissingSyncedEmployees(db, syncedIds = []) {
+function deactivateMissingSyncedEmployees(db, syncedIds, branchId) {
   // Require a non-empty active cloud list so a buggy/partial empty payload
   // cannot wipe every local BM/cashier.
   if (!Array.isArray(syncedIds) || syncedIds.length === 0) {
@@ -255,13 +270,14 @@ function deactivateMissingSyncedEmployees(db, syncedIds = []) {
     UPDATE employees
     SET is_active = 0, updated_at = datetime('now')
     WHERE is_active = 1
+      AND (? IS NULL OR branch_id = ? OR branch_id IS NULL)
       AND role IN ('admin', 'cashier')
       AND id NOT LIKE 'ADM-%'
       AND id NOT LIKE 'CSH-%'
       AND id NOT LIKE 'SUP-%'
       AND id NOT IN (${placeholders})
   `
-  ).run(...syncedIds);
+  ).run(branchId, branchId, ...syncedIds);
 }
 
 function applyCategories(db, categories = []) {
@@ -380,16 +396,17 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
   const stmt = db.prepare(
     `
     INSERT INTO products (
-      id, sku, barcode, name, category_id, subcategory_id,
+      id, sku, display_id, barcode, name, category_id, subcategory_id,
       price, discount, offer_id, stock, is_popular, image_url, is_active,
-      product_type, parent_id, variant_label, variant_options, bundle_items
+      product_type, parent_id, variant_label, variant_options, bundle_items, display_id
     ) VALUES (
-      @id, @sku, @barcode, @name, @categoryId, @subcategoryId,
+      @id, @sku, @displayId, @barcode, @name, @categoryId, @subcategoryId,
       @price, @discount, @offerId, @stock, @isPopular, @imageUrl, @isActive,
-      @productType, @parentId, @variantLabel, @variantOptions, @bundleItems
+      @productType, @parentId, @variantLabel, @variantOptions, @bundleItems, @displayId
     )
     ON CONFLICT(id) DO UPDATE SET
       sku = excluded.sku,
+      display_id = COALESCE(excluded.display_id, products.display_id),
       barcode = excluded.barcode,
       name = excluded.name,
       category_id = excluded.category_id,
@@ -406,6 +423,7 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
       variant_label = excluded.variant_label,
       variant_options = excluded.variant_options,
       bundle_items = excluded.bundle_items,
+      display_id = excluded.display_id,
       updated_at = datetime('now')
   `
   );
@@ -457,6 +475,7 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
     stmt.run({
       id: row.id,
       sku: row.sku,
+      displayId: row.displayId,
       barcode: row.barcode,
       name: row.name,
       categoryId: row.categoryId,
@@ -473,6 +492,7 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
       variantLabel: row.variantLabel,
       variantOptions: row.variantOptions,
       bundleItems: row.bundleItems,
+      displayId: row.displayId ?? null,
     });
     insertedIds.add(row.id);
     if (row.parentId) {
@@ -654,7 +674,7 @@ function applyOffers(db, offers = [], { offersProvided = false } = {}) {
   return count;
 }
 
-function applyStoreProfile(db, company, branch = null, policies = null) {
+function applyStoreProfile(db, company, branch, policies, tenantId) {
   const companyWithPolicies =
     company && typeof company === 'object'
       ? {
@@ -729,6 +749,17 @@ function applyStoreProfile(db, company, branch = null, policies = null) {
     logoUrl: profile.logoUrl ?? null,
     applyFooter,
   });
+
+  if (!profile.companyPrefix || !isUuid(tenantId)) return;
+  const prefixTenantId = tenantId.trim().toLowerCase();
+  const configuredTenantId = syncMetaModel.getSyncMeta()?.tenantId;
+  if (configuredTenantId && configuredTenantId.trim().toLowerCase() !== prefixTenantId) return;
+
+  db.prepare(`
+    UPDATE store_profile
+    SET company_prefix = @companyPrefix, company_prefix_tenant_id = @tenantId
+    WHERE id = 'store' AND company_prefix_tenant_id IS NOT @tenantId
+  `).run({ companyPrefix: profile.companyPrefix, tenantId: prefixTenantId });
 }
 
 const INVOICE_TYPES = new Set(['Sale', 'Return', 'Exchange']);
@@ -767,14 +798,7 @@ function num(value, fallback = 0) {
 function readOutboxInvoiceKey(payloadText) {
   try {
     const payload = typeof payloadText === 'string' ? JSON.parse(payloadText) : payloadText;
-    return (
-      payload?.invoiceId ??
-      payload?.saleNumber ??
-      payload?.sale_number ??
-      payload?.cloudSaleId ??
-      payload?.cloud_sale_id ??
-      null
-    );
+    return payload?.saleNumber ?? null;
   } catch {
     return null;
   }
@@ -879,8 +903,7 @@ function resolveOriginalInvoiceId(db, originalSaleNumber) {
   return row?.id ?? null;
 }
 
-function upsertInvoiceFromCloud(db, sale) {
-  const saleNumber = sale.saleNumber ?? sale.invoiceId ?? sale.sale_number ?? null;
+function upsertInvoiceFromCloud(db, sale, saleNumber) {
   const saleId = sale.saleId ?? sale.sale_id ?? null;
   if (!saleNumber) return false;
 
@@ -908,7 +931,7 @@ function upsertInvoiceFromCloud(db, sale) {
   // Prefer null when original invoice is not restored yet (avoids FK on out-of-order sales)
   const originalInvoiceId = resolveOriginalInvoiceId(
     db,
-    sale.originalSaleNumber ?? sale.original_sale_number ?? null
+    sale.originalSaleNumber
   );
 
   db.prepare(
@@ -1029,16 +1052,24 @@ export function applyCloudSales(rows = []) {
   runApplyTransaction(() => {
     const db = connectDb();
     const pendingKeys = collectPendingOutboxInvoiceKeys(db);
+    const observeSequence = db.prepare(`
+      UPDATE id_counters SET last_value = MAX(last_value, ?) WHERE name = 'invoice'
+    `);
 
     for (const sale of ordered) {
-      const saleNumber = sale?.saleNumber ?? sale?.invoiceId ?? sale?.sale_number ?? null;
+      const saleNumber = sale?.saleNumber;
       const saleId = sale?.saleId ?? sale?.sale_id ?? null;
-      if (!saleNumber) {
+      if (!isInvoiceUid(saleNumber) || (sale.originalSaleNumber != null && !isInvoiceUid(sale.originalSaleNumber))) {
         stats.skippedInvalid += 1;
         continue;
       }
+      observeSequence.run(Number(saleNumber.slice(-5)));
 
       const local = findLocalInvoice(db, saleNumber, saleId);
+      if (local && (local.id !== saleNumber || (saleId && local.cloudSaleId && saleId !== local.cloudSaleId))) {
+        stats.skippedInvalid += 1;
+        continue;
+      }
       const pendingHit =
         pendingKeys.has(String(saleNumber)) ||
         (saleId && pendingKeys.has(String(saleId))) ||
@@ -1050,47 +1081,15 @@ export function applyCloudSales(rows = []) {
         continue;
       }
 
-      if (upsertInvoiceFromCloud(db, sale)) {
+      if (upsertInvoiceFromCloud(db, sale, saleNumber)) {
         stats.applied += 1;
       } else {
         stats.skippedInvalid += 1;
       }
     }
-
-    bumpInvoiceIdCounter(db);
   });
 
   return stats;
-}
-
-/** Keep local INV-* sequence above any restored cloud sale numbers. */
-function bumpInvoiceIdCounter(db) {
-  const maxFromInvoices =
-    db
-      .prepare(
-        `
-      SELECT COALESCE(MAX(CAST(substr(id, 5) AS INTEGER)), 999) AS maxN
-      FROM invoices
-      WHERE id GLOB 'INV-[0-9]*'
-    `
-      )
-      .get()?.maxN ?? 999;
-
-  const counterRow = db
-    .prepare(`SELECT last_value AS lastValue FROM id_counters WHERE name = 'invoice'`)
-    .get();
-  const floor = Math.max(Number(counterRow?.lastValue) || 999, Number(maxFromInvoices) || 999);
-
-  db.prepare(
-    `
-    INSERT INTO id_counters (name, last_value) VALUES ('invoice', @floor)
-    ON CONFLICT(name) DO UPDATE SET
-      last_value = CASE
-        WHEN @floor > id_counters.last_value THEN @floor
-        ELSE id_counters.last_value
-      END
-  `
-  ).run({ floor });
 }
 
 export function markBootstrapDone() {

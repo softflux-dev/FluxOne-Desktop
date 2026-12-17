@@ -5,6 +5,7 @@ import {
   fetchCurrentCashier,
   fetchEmployees,
   selectAdminAssigning,
+  selectAdminBranchStaff,
   selectAdminCurrentCashier,
   selectAdminEmployees,
   selectAdminError,
@@ -14,6 +15,7 @@ import {
   updateEmployee as updateThunk,
 } from '@/rtk/features/admin/adminSlice'
 import { selectAuthToken } from '@/rtk/features/auth/authSlice'
+import { selectSyncLastResult } from '@/rtk/features/sync/syncSlice'
 import { toResultError } from '@/api/result'
 import i18n from '@/i18n'
 
@@ -23,7 +25,9 @@ import i18n from '@/i18n'
 export function useAdminCashiers({ skip = false } = {}) {
   const dispatch = useAppDispatch()
   const token = useAppSelector(selectAuthToken)
+  const syncResult = useAppSelector(selectSyncLastResult)
   const cashiers = useAppSelector(selectAdminEmployees)
+  const branchStaff = useAppSelector(selectAdminBranchStaff)
   const assignedCashier = useAppSelector(selectAdminCurrentCashier)
   const loadingEmployees = useAppSelector(selectAdminLoadingEmployees)
   const loadingCashier = useAppSelector(selectAdminLoadingCashier)
@@ -35,10 +39,8 @@ export function useAdminCashiers({ skip = false } = {}) {
     if (skip || !token) return
     dispatch(fetchEmployees({ role: 'cashier' }))
     dispatch(fetchCurrentCashier())
-  }, [skip, token, dispatch])
+  }, [skip, token, dispatch, syncResult])
 
-  const noCashierAssigned = error?.includes?.('404') || false
-  // fetchCurrentCashier 404: store may keep error — treat missing cashier as ok
   const assignedCashierId = assignedCashier?.id || ''
 
   const assignCashier = useCallback(
@@ -74,6 +76,7 @@ export function useAdminCashiers({ skip = false } = {}) {
 
   return {
     cashiers: cashiers || [],
+    branchStaff,
     assignedCashier,
     assignedCashierId,
     assignCashier,
@@ -81,11 +84,8 @@ export function useAdminCashiers({ skip = false } = {}) {
     isAssigning: assigning,
     isUpdating: updating,
     isLoading: loadingEmployees || loadingCashier,
-    isError: Boolean(error) && !noCashierAssigned && !assignedCashier,
-    error:
-      error && !assignedCashier
-        ? toResultError({ message: error })
-        : null,
+    isError: Boolean(error),
+    error: error ? toResultError({ message: error }) : null,
     refetch: () => {
       dispatch(fetchEmployees({ role: 'cashier' }))
       dispatch(fetchCurrentCashier())

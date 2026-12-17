@@ -71,7 +71,7 @@ export function mapCloudUserToEmployee(user = {}) {
     role: posRole,
     passwordHash,
     pictureUrl: user.pictureUrl ?? user.picture_url ?? null,
-    // ADD THIS LINE:
+    branchId: user.branchId ?? user.branch_id ?? null,
     branchName: user.branchName ?? user.branch_name ?? null,
     isActive:
       user.isActive !== undefined
@@ -267,6 +267,7 @@ export function mapCloudProductRow(
   return {
     id: product.id,
     sku: product.itemCode ?? product.item_code ?? product.sku ?? product.id,
+    displayId: (product.display_id ?? product.displayId)?.trim() || null,
     barcode: product.barcode ?? null,
     name: product.name,
     categoryId,
@@ -291,6 +292,7 @@ export function mapCloudProductRow(
     productType,
     parentId,
     variantLabel: product.variantLabel ?? product.variant_label ?? null,
+    displayId: product.display_id ?? product.displayId ?? null,
     variantOptions: stringifyJsonArray(
       product.variantOptions ?? product.variant_options ?? []
     ),
@@ -473,6 +475,7 @@ export function mapCompanyToStoreProfile(company = {}, branch = null) {
   if (!hasCompany && !hasBranch) return null;
 
   const companyName = hasCompany ? (company.name ?? null) : null;
+  const companyPrefix = hasCompany ? company.companyPrefix : null;
   const branchName = hasBranch
     ? (branch.name ?? branch.branchName ?? branch.branch_name ?? null)
     : null;
@@ -521,6 +524,9 @@ export function mapCompanyToStoreProfile(company = {}, branch = null) {
 
   return {
     name: companyName || branchName || null,
+    companyPrefix: typeof companyPrefix === 'string' && /^[A-Z]{3}$/.test(companyPrefix)
+      ? companyPrefix
+      : null,
      branch: branchName || null,
     // POS Invoice Details "Branch" ↔ contactEmail
     contactEmail: branchName || companyEmail || null,

@@ -20,7 +20,8 @@ const PRODUCT_FIELDS = `
   p.parent_id AS parentId,
   p.variant_label AS variantLabel,
   p.variant_options AS variantOptions,
-  p.bundle_items AS bundleItems
+  p.bundle_items AS bundleItems,
+  p.display_id AS displayId
 `;
 
 const PRODUCT_JOIN = `
@@ -55,6 +56,7 @@ export function decorateProduct(row) {
     productType,
     parentId: row.parentId || null,
     variantLabel: row.variantLabel || null,
+    displayId: row.displayId || null,
     variantOptions: parseJsonArray(row.variantOptions),
     bundleItems: resolveBundleItems(row.bundleItems),
     isVariantParent: productType === 'variant',

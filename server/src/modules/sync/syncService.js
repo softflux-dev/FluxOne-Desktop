@@ -72,6 +72,78 @@ export function applyDelta(data) {
   return applyCatalogSnapshot(data, { isBootstrap: false });
 }
 
+async function enrichStaffSnapshot(data, branchId) {
+  if (!branchId) return data;
+  try {
+    const roster = await cloudClient.getBranchStaffRoster(branchId);
+    const staff = roster.map(row => {
+      const assigned = [row.hardwareAllocations, row.hardwareDevices, row.assignedHardware, row.hardware];
+      const compatibleDevices = assigned.find(value => Array.isArray(value) && value.length)
+        ?? assigned.filter(value => value && typeof value === 'object' && !Array.isArray(value)).slice(0, 1);
+      const legacyDevice = {
+        id: row.hardwareDeviceId, code: row.hardwareCode, type: row.hardwareType,
+        display_id: row.hardwareDisplayId ?? row.hardware_display_id,
+        name: row.hardwareName,
+        allocationStart: row.hardwareAllocationStart ?? row.scheduleStart,
+        allocationEnd: row.hardwareAllocationEnd ?? row.scheduleEnd,
+      };
+      const devices = Array.isArray(row.hardwareAssignments)
+        ? row.hardwareAssignments
+        : compatibleDevices.length ? compatibleDevices : [legacyDevice];
+      const hardware = devices.flatMap(device => {
+        const details = device?.hardware ?? device?.device ?? device;
+        const displayId = details?.display_id ?? details?.displayId ?? details?.hardwareDisplayId;
+        const id = details?.hardwareDeviceId ?? details?.hardwareId ?? details?.id ?? displayId ?? details?.code;
+        if (!id) return [];
+        return [{
+          id, displayId, code: details.code ?? details.hardwareCode,
+          name: details.name ?? details.hardwareName,
+          type: details.type ?? details.hardwareType,
+          allocationStart: device.allocationStart ?? device.hardwareAllocationStart ?? device.startTime,
+          allocationEnd: device.allocationEnd ?? device.hardwareAllocationEnd ?? device.endTime,
+          timeSlot: device.timeSlot ?? device.hardwareAllocatedSlot,
+        }];
+      });
+      return {
+        id: row.id,
+        userId: row.userId,
+        name: row.fullName,
+        pictureUrl: row.imageUrl,
+        role: row.role,
+        designation: row.designation,
+        joiningDate: row.joiningDate ?? row.createdAt,
+        isActive: row.isActive !== false && !['inactive', 'blocked'].includes(row.status),
+        employeeId: row.id,
+        displayId: row.display_id ?? row.displayId,
+        email: row.email,
+        contactEmail: row.contactEmail,
+        hardware,
+        scheduleStart: row.scheduleStart,
+        scheduleEnd: row.scheduleEnd,
+        scheduleBreakStart: row.scheduleBreakStart,
+        scheduleBreakEnd: row.scheduleBreakEnd,
+        workingDays: Array.isArray(row.workingDays) ? row.workingDays : [],
+      };
+    });
+    const profiles = new Map(staff.filter(row => row.role === 'cashier').map(row => [row.userId, row]));
+    const snapshot = { ...data, branchStaffRoster: { branchId, staff } };
+    if (Array.isArray(data.users)) {
+      snapshot.users = data.users.map(user => {
+        const profile = profiles.get(user.id);
+        return profile ? {
+          ...user,
+          pictureUrl: profile.pictureUrl ?? user.pictureUrl,
+          cashierProfile: profile,
+        } : user;
+      });
+    }
+    return snapshot;
+  } catch (error) {
+    console.warn('[sync] Branch staff roster unavailable:', error.message);
+    return data;
+  }
+}
+
 /**
  * Pull catalog then page-loop sales history before marking bootstrap done.
  * Stock is never adjusted from sales restore.
@@ -79,7 +151,7 @@ export function applyDelta(data) {
 export async function pullBootstrap(branchId) {
   const resolvedBranchId = branchId || syncMetaModel.getSyncMeta()?.branchId;
   const data = await cloudClient.getBootstrap(resolvedBranchId);
-  const counts = applyBootstrap(data, { deferBootstrapDone: true });
+  const counts = applyBootstrap(await enrichStaffSnapshot(data, resolvedBranchId), { deferBootstrapDone: true });
 
   const sales = await pullAllSalesPages(resolvedBranchId);
   const salesStats = applyCloudSales(sales.items);
@@ -146,7 +218,7 @@ export async function pullDelta() {
 
   try {
     const data = await cloudClient.getDelta(meta.branchId, since);
-    const counts = applyDelta(data);
+    const counts = applyDelta(await enrichStaffSnapshot(data, meta.branchId));
     return { pulled: true, counts, raw: data };
   } catch (error) {
     if (isCloudError(error) && error.status === 403) {
@@ -224,7 +296,7 @@ function buildRejectionContext(row) {
     const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
     const lines = payload?.lines ?? payload?.items ?? [];
     return {
-      saleNumber: payload?.saleNumber ?? payload?.invoiceId ?? null,
+      saleNumber: payload?.saleNumber ?? null,
       lineCount: Array.isArray(lines) ? lines.length : 0,
       productIds: Array.isArray(lines)
         ? lines.map((l) => l.productId ?? l.product_id).filter(Boolean)
@@ -364,7 +436,7 @@ export async function pushOutbox(batchSize = SYNC_PUSH_MAX_EVENTS, { requeue = t
 function readInvoiceIdFromPayload(payloadText) {
   try {
     const payload = typeof payloadText === 'string' ? JSON.parse(payloadText) : payloadText;
-    return payload?.invoiceId ?? payload?.saleNumber ?? payload?.sale_number ?? null;
+    return payload?.saleNumber ?? null;
   } catch {
     return null;
   }

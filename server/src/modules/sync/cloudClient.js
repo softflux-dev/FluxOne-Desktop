@@ -1,4 +1,6 @@
 import * as syncMetaModel from '../../models/syncMeta.model.js';
+import { isInvoiceUid } from '../../shared/utils/invoiceUid.js';
+import { isUuid } from './syncErrorCodes.js';
 import {
   CloudError,
   CLOUD_ERROR_TYPE,
@@ -289,6 +291,20 @@ export async function getBootstrap(branchId) {
   });
 }
 
+export async function getBranchStaffRoster(branchId) {
+  const rows = [];
+  let pageCount = 1;
+  for (let page = 1; page <= pageCount; page += 1) {
+    const data = await authorizedRequest('/branch/staff', {
+      query: { branchId, page, limit: 50 },
+    });
+    if (!Array.isArray(data?.items)) throw new Error('Cloud returned an invalid branch staff roster.');
+    rows.push(...data.items.filter(row => row.branchId === branchId && row.id));
+    pageCount = Number(data.pagination?.pageCount) || 1;
+  }
+  return rows;
+}
+
 export async function getDelta(branchId, since) {
   const resolvedBranchId = branchId || syncMetaModel.getSyncMeta()?.branchId;
   if (!resolvedBranchId) {
@@ -345,6 +361,23 @@ export async function getSalesPage({ branchId, page = 1, limit = 100 } = {}) {
 export async function pushEvents(events = []) {
   if (!Array.isArray(events) || events.length === 0) {
     return { accepted: [], rejected: [] };
+  }
+
+  for (const event of events) {
+    if (event.eventType !== 'sale' && event.eventType !== 'refund') continue;
+    const body = event.payload;
+    const hasInvoiceAlias = ['id', 'invoiceId', 'invoice_id', 'sale_number', 'saleId', 'sale_id',
+      'localSaleId', 'displayId', 'display_id', 'originalSaleNumber', 'original_sale_number', 'original_invoice_id']
+      .some((key) => Object.hasOwn(body ?? {}, key));
+    const validOriginal = body?.originalInvoiceId == null ||
+      (isInvoiceUid(body.originalInvoiceId) && body.originalInvoiceId !== body.saleNumber);
+    const opaqueEventId = isUuid(event.clientEventId) || /^pos-event-[a-f0-9]{64}$/.test(event.clientEventId);
+    if (!isInvoiceUid(body?.saleNumber) || hasInvoiceAlias || !validOriginal || !opaqueEventId) {
+      throw new CloudError('Invoice sync requires one canonical saleNumber and an opaque event key.', {
+        type: CLOUD_ERROR_TYPE.CONFIG,
+        code: 'INVALID_INVOICE_UID',
+      });
+    }
   }
 
   const meta = syncMetaModel.getSyncMeta();

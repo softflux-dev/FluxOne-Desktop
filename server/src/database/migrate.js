@@ -2,11 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connectDb, closeDb } from '../config/database.js';
+import { unifyInvoiceUids } from './migrations/020_unify_invoice_uids.js';
+import { canonicalizeInvoiceOutbox } from './migrations/021_canonical_invoice_outbox.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const isMain = path.resolve(process.argv[1] || '') === __filename;
 const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
+const CODE_MIGRATIONS = {
+  '020_unify_invoice_uids.js': unifyInvoiceUids,
+  '021_canonical_invoice_outbox.js': canonicalizeInvoiceOutbox,
+};
 
 function ensureMigrationsTable(db) {
   db.exec(`
@@ -20,7 +26,7 @@ function ensureMigrationsTable(db) {
 function listMigrationFiles() {
   return fs
     .readdirSync(MIGRATIONS_DIR)
-    .filter((file) => file.endsWith('.sql'))
+    .filter((file) => file.endsWith('.sql') || Object.hasOwn(CODE_MIGRATIONS, file))
     .sort();
 }
 
@@ -34,17 +40,20 @@ export function migrate() {
   const insert = db.prepare(
     'INSERT INTO schema_migrations (id) VALUES (?)'
   );
-  const applyOne = db.transaction((fileName, sql) => {
-    db.exec(sql);
+  const hasApplied = db.prepare('SELECT 1 FROM schema_migrations WHERE id = ?');
+  const applyOne = db.transaction((fileName) => {
+    if (hasApplied.get(fileName)) return false;
+    if (Object.hasOwn(CODE_MIGRATIONS, fileName)) CODE_MIGRATIONS[fileName](db);
+    else db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, fileName), 'utf8'));
     insert.run(fileName);
+    return true;
   });
   let count = 0;
   for (const fileName of files) {
     if (applied.has(fileName)) {
       continue;
     }
-    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, fileName), 'utf8');
-    applyOne(fileName, sql);
+    if (!applyOne.immediate(fileName)) continue;
     count += 1;
     console.log(`Applied ${fileName}`);
   }
