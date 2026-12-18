@@ -112,9 +112,14 @@ function apiBaseUrl() {
   return String(cfg.apiBaseUrl || '').replace(/\/+$/, '')
 }
 
+function invoiceDocumentSyncEnabled() {
+  return loadAppConfig().invoiceDocumentSync === true
+}
+
 module.exports = {
   loadAppConfig,
   apiBaseUrl,
+  invoiceDocumentSyncEnabled,
   envName,
   configDir,
   getActiveEnvironment,

@@ -16,7 +16,7 @@ const {
   probeFluxOneHealth,
 } = require('../utils/paths')
 const { findAvailablePort } = require('../utils/port')
-const { apiBaseUrl } = require('../utils/config')
+const { apiBaseUrl, invoiceDocumentSyncEnabled } = require('../utils/config')
 
 let child = null
 let reusedExisting = false
@@ -65,6 +65,7 @@ function buildServerEnv(port, dbPath, dist) {
       'http://localhost:5173',
     ].join(','),
     CLOUD_API_URL: apiBaseUrl(),
+    CLOUD_INVOICE_DOCUMENT_SYNC: invoiceDocumentSyncEnabled() ? 'true' : 'false',
     SQLITE_PATH: dbPath,
   };
   return env;
