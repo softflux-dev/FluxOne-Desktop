@@ -68,6 +68,7 @@ export function getBundleItemDetails(item) {
   return {
     name: name ? String(name) : null,
     sku: sku ? String(sku) : null,
+    displayId: item?.displayId ?? null,
     quantity,
     unitPrice,
     imageUrl: imageUrl ? String(imageUrl) : null,

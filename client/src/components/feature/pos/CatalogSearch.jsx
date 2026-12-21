@@ -14,7 +14,7 @@ import { formatMoney } from '@/lib/formatCurrency'
 import { POS_FIELD_CLASS } from '@/components/feature/pos/posStyles'
 
 /**
- * Search name / SKU / barcode — suggestions from API; Enter = exact SKU lookup.
+ * Search by name or code. Enter resolves an exact Product ID, SKU, or barcode.
  * Prefer reusable VariantPickerDialog when barcode hits a variant parent.
  */
 export default function CatalogSearch() {
@@ -154,7 +154,7 @@ export default function CatalogSearch() {
                   <span className="block truncate font-medium">
                     {displayName}
                   </span>
-                  <span className="text-xs text-primary">{p.sku}</span>
+                  <span className="text-xs text-primary">{p.displayId || t('shared.productIdUnavailable')}</span>
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {isParent ? t('pos.variantsBadge') : formatMoney(p.price)}

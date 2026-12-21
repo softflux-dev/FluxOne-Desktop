@@ -43,10 +43,10 @@ function resolveChildName(child, parent, fallbackLabel) {
 
   // If child.name is actually the parent product name, prefer the variant label instead
   if (rawName && parentName && rawName.toLowerCase() === parentName.toLowerCase()) {
-    return explicitChildLabel || child.sku || fallbackLabel
+    return explicitChildLabel || fallbackLabel
   }
 
-  return rawName || explicitChildLabel || child.sku || fallbackLabel
+  return rawName || explicitChildLabel || fallbackLabel
 }
 
 function ChildThumb({ child, displayName }) {
@@ -98,9 +98,9 @@ export default function VariantDetailsDialog({
               <Layers className="size-3" />
               {t('itemsRate.typeVariant', { defaultValue: 'Variant' })}
             </Badge>
-            {parent?.sku && (
+            {parent && (
               <span className="rounded-md border bg-background px-2 py-0.5 font-mono text-xs text-muted-foreground">
-                {parent.sku}
+                {parent.displayId || t('shared.productIdUnavailable')}
               </span>
             )}
             {!isLoading && !error && (
@@ -186,7 +186,7 @@ export default function VariantDetailsDialog({
                         className="transition-colors hover:bg-muted/35"
                       >
                         <TableCell className="pl-4 font-mono text-xs font-semibold whitespace-nowrap">
-                          {child.sku}
+                          {child.displayId || t('shared.productIdUnavailable')}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2.5">

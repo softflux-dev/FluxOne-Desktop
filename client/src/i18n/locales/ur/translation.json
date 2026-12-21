@@ -281,7 +281,7 @@
     "bundleNoItems": "بنڈل کے اجزاء دستیاب نہیں۔",
     "bundleUnknownProduct": "نامعلوم پروڈکٹ",
     "bundleColumnName": "نام",
-    "bundleColumnSku": "SKU",
+    "bundleColumnSku": "پروڈکٹ آئی ڈی",
     "bundleColumnQty": "مقدار",
     "bundleColumnUnitPrice": "فی یونٹ قیمت",
     "bundleColumnLineTotal": "لائن کا کل"
@@ -636,7 +636,7 @@
     "colFinalPrice": "حتمی قیمت",
     "colDiscount": "رعایت",
     "colAction": "ایکشن",
-    "colSku": "SKU",
+    "colSku": "پروڈکٹ آئی ڈی",
     "colName": "نام",
     "colEdit": "ترمیم",
     "edit": "ترمیم",
@@ -776,6 +776,8 @@
     "slipPreviewEmpty": "چھپنے والا سلپ فوٹر دیکھنے کے لیے اوپر والے فیلڈز بھریں۔"
   },
   "shared": {
+    "productId": "پروڈکٹ آئی ڈی",
+    "productIdUnavailable": "پروڈکٹ آئی ڈی دستیاب نہیں",
     "paginationPrev": "پچھلا",
     "paginationNext": "اگلا",
     "clearFilters": "فلٹرز صاف کریں",

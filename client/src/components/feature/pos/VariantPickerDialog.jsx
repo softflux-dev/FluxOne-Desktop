@@ -245,6 +245,7 @@ export default function VariantPickerDialog({
       const haystack = [
         stripParentName(child.name, parentName),
         stripParentName(getVariantLabel(child), parentName),
+        child.displayId,
         child.sku,
         child.barcode,
         ...opts.map((o) => getValueName(o)),
@@ -468,7 +469,7 @@ export default function VariantPickerDialog({
 
                           <div className="flex items-center justify-between gap-2 mt-1.5">
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium bg-muted text-muted-foreground border border-border/50 truncate">
-                              {child.sku}
+                              {child.displayId || t('shared.productIdUnavailable')}
                             </span>
 
                             <span

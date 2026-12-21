@@ -16,6 +16,8 @@ const { connectDb, closeDb } = await import('../src/config/database.js');
 const { default: config } = await import('../src/config/index.js');
 const invoiceModel = await import('../src/models/invoice.model.js');
 const saleModel = await import('../src/models/sale.model.js');
+const catalog = await import('../src/models/catalog.model.js');
+const admin = await import('../src/models/admin.model.js');
 const { getById, list, print } = await import('../src/controllers/invoice.controller.js');
 const { create: createReturn } = await import('../src/controllers/return.controller.js');
 const { start: startExchange, listByInvoice } = await import('../src/controllers/exchange.controller.js');
@@ -89,6 +91,32 @@ const queuedDocuments = () => db.prepare(`SELECT client_event_id AS clientEventI
   payload, sync_status AS status FROM sync_outbox ORDER BY id`).all()
   .map((row) => ({ ...row, payload: JSON.parse(row.payload) }));
 
+test('Product ID migration backfills only matching product UUIDs and refreshes missing catalog IDs', () => {
+  const oldDb = new Database(':memory:');
+  try {
+    for (const name of ['001_identity_till.sql', '002_catalog.sql', '003_sales.sql', '004_admin_ops.sql', '010_sync.sql', '013_product_variants.sql', '019_product_display_id.sql']) {
+      oldDb.exec(readFileSync(new URL(`../src/database/migrations/${name}`, import.meta.url), 'utf8'));
+    }
+    oldDb.exec(`
+      UPDATE sync_meta SET bootstrap_done = 1, sync_version = 'current' WHERE id = 1;
+      INSERT INTO categories (id, name) VALUES ('cat', 'Goods');
+      INSERT INTO products (id, sku, name, category_id, price, display_id) VALUES
+        ('verified', 'OLD', 'Verified', 'cat', 1, 'CCC-ITM-00001'),
+        ('missing', 'UNKNOWN', 'Missing', 'cat', 1, NULL);
+      INSERT INTO invoices (id, type, payment_status) VALUES ('sale', 'Sale', 'Paid');
+      INSERT INTO invoice_items (id, invoice_id, product_id, sku, name, qty, unit_price, line_total) VALUES
+        ('1', 'sale', 'verified', 'OLD', 'Verified', 1, 1, 1),
+        ('2', 'sale', NULL, 'OLD', 'Unmatched', 1, 1, 1);
+    `);
+    const sql = readFileSync(new URL('../src/database/migrations/028_invoice_item_product_display_id.sql', import.meta.url), 'utf8');
+    oldDb.exec(sql);
+    assert.deepEqual(oldDb.prepare('SELECT product_display_id FROM invoice_items ORDER BY id').pluck().all(), ['CCC-ITM-00001', null]);
+    assert.equal(oldDb.prepare('SELECT sync_version FROM sync_meta').pluck().get(), '1970-01-01T00:00:00.000Z');
+  } finally {
+    oldDb.close();
+  }
+});
+
 test('checkout, return and exchange produce independent documents and match retries by Invoice ID', async () => {
   const tenantId = randomUUID();
   applyCatalogSnapshot({ tenant: { id: tenantId }, company: { companyPrefix: 'CCC' } });
@@ -96,8 +124,10 @@ test('checkout, return and exchange produce independent documents and match retr
     INSERT INTO employees (id, user_id, name, role, password_hash) VALUES ('${auth.employeeId}', 'user', 'Cashier', 'cashier', 'test');
     INSERT INTO cash_drawer_sessions (id, employee_id) VALUES ('drawer', '${auth.employeeId}');
     INSERT INTO categories (id, name) VALUES ('cat', 'Goods');
-    INSERT INTO products (id, sku, name, category_id, price, stock) VALUES
-      ('A', 'A', 'A', 'cat', 100, 5), ('B', 'B', 'B', 'cat', 0, 5), ('C', 'C', 'C', 'cat', 150, 5);
+    INSERT INTO products (id, sku, name, category_id, price, stock, display_id) VALUES
+      ('A', 'A', 'A', 'cat', 100, 5, 'CCC-ITM-00001'),
+      ('B', 'B', 'B', 'cat', 0, 5, 'CCC-ITM-00002'),
+      ('C', 'C', 'C', 'cat', 150, 5, 'CCC-ITM-00003');
   `);
   const tab = saleModel.createTab({ id: randomUUID(), cashDrawerId: 'drawer', employeeId: auth.employeeId, authSessionId: null });
   addCartLine(tab.id, 'A', 100);
@@ -105,6 +135,8 @@ test('checkout, return and exchange produce independent documents and match retr
   const sale = call(checkout, tab.id, { tendered: 100 });
   assert.equal(sale.statusCode, 201, sale.payload.error);
   const { invoice, items } = sale.payload.data;
+  assert.equal(items.find(line => line.productId === 'A').productDisplayId, 'CCC-ITM-00001');
+  assert.equal(sale.payload.data.print.items.find(line => line.productId === 'B').productDisplayId, 'CCC-ITM-00002');
   assert.match(invoice.id, /^[A-Z0-9]{8}$/);
   assert.equal(invoice.saleNumber, 'CCC-SAL-00001');
   const parentInternalId = invoiceModel.findByUid(invoice.id).id;
@@ -123,6 +155,7 @@ test('checkout, return and exchange produce independent documents and match retr
   assert.equal(returnInvoice.saleNumber, invoice.saleNumber);
   assert.equal(returned.payload.data.print.saleNumber, invoice.saleNumber);
   assert.equal(returned.payload.data.refundAmount, 100);
+  assert.equal(returned.payload.data.returnedItems[0].productDisplayId, 'CCC-ITM-00001');
   assert.equal(call(createReturn, invoice.id, { itemIds: [a.id] }).statusCode, 400);
   assert.equal(call(startExchange, invoice.id, { itemIds: [a.id] }).statusCode, 400);
   assert.equal(call(print, returnInvoice.id).payload.data.print.invoiceId, returnInvoice.id);
@@ -162,7 +195,11 @@ test('checkout, return and exchange produce independent documents and match retr
   assert.equal(history.invoices.length, 3);
   assert.deepEqual(history.latestInvoices.map((row) => row.id), [exchangeInvoice.id]);
   assert.deepEqual(call(list, null, { q: returnInvoice.id }).payload.data.latestInvoices.map((row) => row.id), [exchangeInvoice.id]);
-  assert.equal(call(print, exchangeInvoice.id).payload.data.print.given[0].originalItemId, b.id);
+  const exchangePrint = call(print, exchangeInvoice.id).payload.data.print;
+  assert.equal(exchangePrint.given[0].originalItemId, b.id);
+  assert.equal(exchangePrint.given[0].productDisplayId, 'CCC-ITM-00002');
+  assert.equal(exchangePrint.received[0].productDisplayId, 'CCC-ITM-00003');
+  assert.equal(call(listByInvoice, invoice.id).payload.data.events[0].given[0].productDisplayId, 'CCC-ITM-00002');
   assert.equal(call(checkout, draft.payload.data.tab.id, { tendered: 150 }).statusCode, 404);
   assert.equal(call(createReturn, invoice.id, { itemIds: [b.id] }).statusCode, 400);
   assert.deepEqual(db.prepare('SELECT * FROM invoices WHERE id = ?').get(parentInternalId), before);
@@ -346,7 +383,21 @@ test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowl
   const branchId = randomUUID();
   const tillA = randomUUID();
   const tillB = randomUUID();
-  const snapshot = { tenant: { id: tenantId }, company: { companyPrefix: 'CCC' } };
+  const snapshot = {
+    tenant: { id: tenantId }, company: { companyPrefix: 'CCC' },
+    categories: [{ id: 'cat', name: 'Goods' }],
+    products: [
+      { id: 'A', name: 'Single', itemCode: 'A', barcode: 'OLD-BARCODE', categoryId: 'cat',
+        sellingPrice: 100, stock: 5, display_id: 'CCC-ITM-00001' },
+      { id: 'parent', name: 'Variant', type: 'variant', categoryId: 'cat', display_id: 'CCC-ITM-00002' },
+      { id: 'child', name: 'Variant child', parentId: 'parent', categoryId: 'cat',
+        displayId: 'CCC-ITM-00003', stock: 6 },
+      { id: 'bundle', name: 'Bundle', type: 'bundle', categoryId: 'cat', display_id: 'CCC-ITM-00004',
+        stock: 3, bundleItems: [{ productId: 'A', sku: 'A', name: 'Single', unitPrice: 100, imageUrl: 'image' },
+          { productId: 'unknown', sku: 'A' }] },
+    ],
+  };
+  let omitProductId = false;
   const history = [];
   const acknowledgments = new Map();
   const pushes = [];
@@ -377,6 +428,9 @@ test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowl
       }
       case '/api/sync/delta':
         data = { ...snapshot, capabilities: advertiseV2 ? { invoiceDocumentVersion: 2 } : {} };
+        if (omitProductId) {
+          data.products = [{ ...snapshot.products[0], display_id: undefined, displayId: '  ' }];
+        }
         break;
       case '/api/branch/staff':
         data = { items: [] };
@@ -431,8 +485,6 @@ test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowl
     configureTill(tillA);
     firstDb.exec(`
       INSERT INTO cash_drawer_sessions (id, employee_id) VALUES ('drawer', '${auth.employeeId}');
-      INSERT INTO categories (id, name) VALUES ('cat', 'Goods');
-      INSERT INTO products (id, sku, name, category_id, price, stock) VALUES ('A', 'A', 'A', 'cat', 100, 5);
     `);
     const sale = sell();
     const syncedSale = await runSyncCycle();
@@ -450,6 +502,13 @@ test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowl
     assert.equal(history[1].originalInvoiceId, sale.invoice.id);
 
     function checkHistoryView() {
+      assert.equal(catalog.findBySkuOrBarcode('OLD-BARCODE').displayId, 'CCC-ITM-00001');
+      assert.equal(catalog.findBySkuOrBarcode('A').displayId, 'CCC-ITM-00001');
+      assert.equal(catalog.findBySkuOrBarcode('ccc-itm-00003').id, 'child');
+      const search = { q: 'ITM-00003', page: 1, pageSize: 10 };
+      assert.equal(catalog.listProducts(search).items[0].id, 'child');
+      assert.equal(admin.listProducts(search).items[0].id, 'parent');
+      assert.deepEqual(catalog.findProductById('bundle').bundleItems.map(item => item.displayId), ['CCC-ITM-00001', null]);
       const result = call(list);
       assert.equal(result.statusCode, 200, result.payload.error);
       assert.deepEqual(result.payload.data.latestInvoices.map(({ id, saleNumber }) => [id, saleNumber]), [[childId, finalNumber]]);
@@ -459,6 +518,8 @@ test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowl
       const parent = call(getById, sale.invoice.id).payload.data;
       assert.equal(parent.invoice.saleNumber, finalNumber);
       assert.equal(parent.childInvoices[0].id, childId);
+      assert.equal(parent.items[0].productDisplayId, 'CCC-ITM-00001');
+      assert.equal(child.items[0].productDisplayId, 'CCC-ITM-00001');
       assert.deepEqual(connectDb().pragma('foreign_key_check'), []);
     }
     checkHistoryView();
@@ -482,6 +543,12 @@ test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowl
     assert.deepEqual(historyQueries, [[branchId, '2', 1], [branchId, '2', 2]]);
     assert.deepEqual(pushes.map(({ deviceId }) => deviceId), [tillA, tillA]);
     checkHistoryView();
+    omitProductId = true;
+    assert.equal((await runSyncCycle()).pull.pulled, true);
+    assert.equal(catalog.findProductById('A').displayId, 'CCC-ITM-00001');
+    omitProductId = false;
+    connectDb().prepare(`UPDATE products SET sku = 'OLD-BARCODE' WHERE id = 'child'`).run();
+    assert.throws(() => catalog.findBySkuOrBarcode('OLD-BARCODE'), { code: 'AMBIGUOUS_PRODUCT_CODE' });
     assert.deepEqual(call(list, null, {}, otherCashier).payload.data.latestInvoices, []);
     assert.equal(call(getById, sale.invoice.id, {}, otherCashier).statusCode, 404);
 

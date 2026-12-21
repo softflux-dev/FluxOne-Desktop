@@ -249,7 +249,7 @@
     "noStock": "No Stock",
     "lowStock": "Low · {{stock}}",
     "addedToast": "{{name}} added",
-    "searchPlaceholder": "Search by name SKU or Scan Barcode......",
+    "searchPlaceholder": "Search by name, Product ID, SKU, or barcode",
     "scanBarcodeTitle": "Scan barcode",
     "scanBarcodeAria": "Scan barcode",
     "itemAddedToCart": "Item added to cart",
@@ -269,7 +269,7 @@
     "variantComboUnavailable": "That combination is not available.",
     "addToCart": "Add to cart",
     "variantsBadge": "Variants",
-    "variantSearchPlaceholder": "Search variants by name or SKU…",
+    "variantSearchPlaceholder": "Search variants by name, Product ID, or SKU…",
     "variantTypeFilter": "Variant Type",
     "variantValueFilter": "Variant Value",
     "allTypes": "All Types",
@@ -282,7 +282,7 @@
     "bundleNoItems": "No bundle components are available.",
     "bundleUnknownProduct": "Unknown Product",
     "bundleColumnName": "Name",
-    "bundleColumnSku": "SKU",
+    "bundleColumnSku": "Product ID",
     "bundleColumnQty": "Qty",
     "bundleColumnUnitPrice": "Unit Price",
     "bundleColumnLineTotal": "Line Total"
@@ -307,8 +307,8 @@
     "productIdOrSkuRequired": "Product id or SKU required",
     "stockOut": "This item is out of stock. Stock: {{stock}}. Contact/inform admin.",
     "stockLow": "This item is low in stock. Stock: {{stock}}. Contact/inform admin.",
-    "enterSkuOrBarcode": "Enter a SKU or barcode",
-    "skuNotRecognized": "SKU / barcode not recognized"
+    "enterSkuOrBarcode": "Enter a Product ID, SKU, or barcode",
+    "skuNotRecognized": "Product ID, SKU, or barcode not recognized"
   },
   "bill": {
     "actualPrice": "Actual price",
@@ -637,7 +637,7 @@
     "colFinalPrice": "Final price",
     "colDiscount": "Discount",
     "colAction": "Action",
-    "colSku": "SKU",
+    "colSku": "Product ID",
     "colName": "Name",
     "colEdit": "Edit",
     "edit": "Edit",
@@ -777,6 +777,8 @@
     "slipPreviewEmpty": "Fill the fields above to preview the printed slip footer."
   },
   "shared": {
+    "productId": "Product ID",
+    "productIdUnavailable": "Product ID unavailable",
     "paginationPrev": "Prev",
     "paginationNext": "Next",
     "clearFilters": "Clear filters",

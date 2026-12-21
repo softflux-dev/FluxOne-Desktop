@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import cartEmptyIcon from '@/assets/pos/cart-empty.svg'
 
-function CartQtyControl({ lineId, qty, sku, disabled, onCommit }) {
+function CartQtyControl({ lineId, qty, productId, disabled, onCommit }) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState(String(qty))
   const [busy, setBusy] = useState(false)
@@ -22,9 +22,9 @@ function CartQtyControl({ lineId, qty, sku, disabled, onCommit }) {
   useEffect(() => {
     let current = true
     setMaxQty(null)
-    if (sku) {
-      apiRequest(ENDPOINTS.productBySku(sku))
-        .then(({ product }) => {
+    if (productId) {
+      apiRequest(ENDPOINTS.productChildren(productId))
+        .then(({ parent: product }) => {
           if (current && Number.isSafeInteger(product?.stock)) {
             setMaxQty(Math.max(0, product.stock))
           }
@@ -36,7 +36,7 @@ function CartQtyControl({ lineId, qty, sku, disabled, onCommit }) {
     return () => {
       current = false
     }
-  }, [sku, refreshTick])
+  }, [productId, refreshTick])
 
   useEffect(() => {
     setDraft(String(qty))
@@ -217,7 +217,7 @@ export default function CartPanel({ listHeightPx = 260 }) {
                       {line.name}
                     </p>
                   ) : null}
-                  <p className="text-xs text-primary">{line.sku}</p>
+                  <p className="text-xs text-primary">{line.productDisplayId || t('shared.productIdUnavailable')}</p>
                   {line.kept ? (
                     <Badge variant="secondary" className="mt-1 text-[10px]">
                       {t('cart.kept')}
@@ -236,7 +236,7 @@ export default function CartPanel({ listHeightPx = 260 }) {
                     <CartQtyControl
                       lineId={line.lineId}
                       qty={line.qty}
-                      sku={line.sku}
+                      productId={line.productId}
                       onCommit={handleQty}
                     />
                   ) : (

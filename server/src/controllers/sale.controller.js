@@ -275,6 +275,7 @@ export function checkout(req, res) {
           invoiceId,
           productId: line.productId,
           sku: line.sku,
+          productDisplayId: line.productDisplayId,
           name: line.name,
           variantLabel: line.variantLabel || null,
           qty: line.qty,

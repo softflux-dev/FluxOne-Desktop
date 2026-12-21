@@ -4,6 +4,7 @@ export function publicItem(row) {
     id: row.id,
     productId: row.productId,
     sku: row.sku,
+    productDisplayId: row.productDisplayId ?? null,
     name: row.name,
     variantLabel: row.variantLabel || null,
     qty: row.qty,

@@ -144,6 +144,7 @@ export function checkoutExchange(req, res, { drawer, tab }) {
           invoiceId,
           productId: line.productId,
           sku: line.sku,
+          productDisplayId: line.productDisplayId,
           name: line.name,
           variantLabel: line.variantLabel || null,
           qty: line.qty,

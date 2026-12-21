@@ -148,6 +148,7 @@ export function mapInvoiceItem(item) {
     lineId: item.id,
     productId: item.productId,
     sku: item.sku,
+    productDisplayId: item.productDisplayId ?? null,
     name: item.name,
     variantLabel: item.variantLabel || null,
     qty: Number(item.qty) || 0,
@@ -363,11 +364,13 @@ export function mapExchangeEvents(events = []) {
     given: (e.given || []).map((line) => ({
       name: line.name,
       sku: line.sku,
+      productDisplayId: line.productDisplayId ?? null,
       qty: Number(line.qty) || 0,
     })),
     received: (e.received || []).map((line) => ({
       name: line.name,
       sku: line.sku,
+      productDisplayId: line.productDisplayId ?? null,
       qty: Number(line.qty) || 0,
     })),
   }))

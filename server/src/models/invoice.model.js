@@ -92,16 +92,18 @@ export function listItems(invoiceId, { includeAllocations = true, employeeId } =
   return db
     .prepare(
       `
-    SELECT id, invoice_id AS invoiceId, product_id AS productId, sku, name, 
-           variant_label AS variantLabel, qty,
-           unit_price AS unitPrice, discount, tax, line_total AS lineTotal,
+    SELECT line.id, line.invoice_id AS invoiceId, line.product_id AS productId, line.sku, line.name,
+           COALESCE(line.product_display_id, NULLIF(TRIM(p.display_id), '')) AS productDisplayId,
+           line.variant_label AS variantLabel, qty,
+           unit_price AS unitPrice, line.discount, tax, line_total AS lineTotal,
            CASE WHEN is_returned = 1 OR (@includeAllocations AND EXISTS (
              SELECT 1 FROM invoice_items allocation
              WHERE allocation.original_item_id = line.id AND allocation.is_returned = 1
            )) THEN 1 ELSE 0 END AS isReturned, ${originalItem} AS originalItemId
     FROM invoice_items line
-    WHERE invoice_id = @invoiceId
-    ORDER BY rowid ASC
+    LEFT JOIN products p ON p.id = line.product_id
+    WHERE line.invoice_id = @invoiceId
+    ORDER BY line.rowid ASC
   `
     )
     .all(params)
@@ -212,14 +214,17 @@ export function insertItem(row) {
   db.prepare(
     `
     INSERT INTO invoice_items (
-      id, invoice_id, product_id, sku, name, variant_label, qty,
+      id, invoice_id, product_id, product_display_id, sku, name, variant_label, qty,
       unit_price, discount, tax, line_total, is_returned, original_item_id
     ) VALUES (
-      @id, @invoiceId, @productId, @sku, @name, @variantLabel, @qty,
+      @id, @invoiceId, @productId,
+      COALESCE(@productDisplayId, (SELECT NULLIF(TRIM(display_id), '') FROM products WHERE id = @productId)),
+      @sku, @name, @variantLabel, @qty,
       @unitPrice, @discount, @tax, @lineTotal, @isReturned, @originalItemId
     )
   `
-  ).run({ variantLabel: null, isReturned: 0, originalItemId: null, ...row });
+  ).run({ variantLabel: null, isReturned: 0, originalItemId: null, ...row,
+    productDisplayId: row.productDisplayId ?? null });
 }
 
 export function insertTax(row) {

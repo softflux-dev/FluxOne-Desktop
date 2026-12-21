@@ -1,5 +1,5 @@
 /**
- * Exchange events — previous-exchange popup + checkout audit rows.
+ * Exchange events ï¿½ previous-exchange popup + checkout audit rows.
  */
 import { connectDb } from '../config/database.js';
 
@@ -20,6 +20,11 @@ export function insertEvent(row) {
 
 export function listByInvoice(invoiceId, { employeeId }) {
   const db = connectDb();
+  const productById = db.prepare(`SELECT NULLIF(TRIM(display_id), '') AS displayId FROM products WHERE id = ?`);
+  const withDisplayId = (line) => ({
+    ...line,
+    productDisplayId: line.productDisplayId ?? productById.get(line.productId ?? line.product_id ?? null)?.displayId ?? null,
+  });
   return db
     .prepare(
       `
@@ -43,8 +48,8 @@ export function listByInvoice(invoiceId, { employeeId }) {
       let received = [];
       try {
         const parsed = JSON.parse(row.itemsJson || '{}');
-        given = parsed.given || [];
-        received = parsed.received || [];
+        given = Array.isArray(parsed.given) ? parsed.given.map(withDisplayId) : [];
+        received = Array.isArray(parsed.received) ? parsed.received.map(withDisplayId) : [];
       } catch {
         given = [];
         received = [];

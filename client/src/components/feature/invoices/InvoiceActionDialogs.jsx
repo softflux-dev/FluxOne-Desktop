@@ -44,7 +44,7 @@ function ItemChecklist({ items, selected, onToggle, t }) {
               <strong className="block">{it.name}</strong>
               <span className="text-muted-foreground">
                 {t('invoiceDialogs.itemMeta', {
-                  sku: it.sku,
+                  sku: it.productDisplayId || t('shared.productIdUnavailable'),
                   qty: it.qty,
                   amount: formatMoney(it.unitPrice * it.qty),
                 })}
@@ -272,7 +272,7 @@ export default function InvoiceActionDialogs({
                           className="mt-1 flex justify-between text-sm text-muted-foreground"
                         >
                           <span>
-                            {line.name} ({line.sku})
+                            {line.name} ({line.productDisplayId || t('shared.productIdUnavailable')})
                           </span>
                           <strong>×{line.qty}</strong>
                         </div>
@@ -288,7 +288,7 @@ export default function InvoiceActionDialogs({
                           className="mt-1 flex justify-between text-sm text-muted-foreground"
                         >
                           <span>
-                            {line.name} ({line.sku})
+                            {line.name} ({line.productDisplayId || t('shared.productIdUnavailable')})
                           </span>
                           <strong>×{line.qty}</strong>
                         </div>
@@ -357,7 +357,7 @@ export function ReturnSlipDialog() {
               <thead>
                 <tr className="border-b border-neutral-300 text-start">
                   <th className="py-1">{t('returnSlip.colReturnedItem')}</th>
-                  <th className="py-1">{t('returnSlip.colId')}</th>
+                  <th className="py-1">{t('shared.productId')}</th>
                   <th className="py-1 text-end">{t('returnSlip.colQty')}</th>
                 </tr>
               </thead>
@@ -376,7 +376,7 @@ export function ReturnSlipDialog() {
                         i.name
                       )}
                     </td>
-                    <td className="py-1">{i.sku}</td>
+                    <td className="py-1">{i.productDisplayId || t('shared.productIdUnavailable')}</td>
                     <td className="py-1 text-end">{i.qty}</td>
                   </tr>
                 ))}

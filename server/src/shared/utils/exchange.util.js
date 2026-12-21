@@ -4,6 +4,7 @@ export function snapshotLine(line) {
     id: line.id,
     productId: line.productId,
     sku: line.sku,
+    productDisplayId: line.productDisplayId ?? null,
     name: line.name,
     qty: line.qty,
     unitPrice: line.unitPrice,

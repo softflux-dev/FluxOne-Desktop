@@ -140,6 +140,15 @@ export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBoot
       offersMap,
     });
     counts.products = productResult.count;
+    if (counts.products) {
+      db.exec(`
+        UPDATE invoice_items AS line
+        SET product_display_id = product.display_id
+        FROM products AS product
+        WHERE line.product_display_id IS NULL AND line.product_id = product.id
+          AND NULLIF(TRIM(product.display_id), '') IS NOT NULL
+      `);
+    }
     // Restock/stock-out changes arrive as inventory rows without a product row change.
     const pendingStock = collectPendingStockDeltas(db);
     const setStock = db.prepare(`UPDATE products SET stock = ?, updated_at = datetime('now') WHERE id = ?`);
@@ -399,15 +408,15 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
     INSERT INTO products (
       id, sku, display_id, barcode, name, category_id, subcategory_id,
       price, discount, offer_id, stock, is_popular, image_url, is_active,
-      product_type, parent_id, variant_label, variant_options, bundle_items, display_id
+      product_type, parent_id, variant_label, variant_options, bundle_items
     ) VALUES (
       @id, @sku, @displayId, @barcode, @name, @categoryId, @subcategoryId,
       @price, @discount, @offerId, @stock, @isPopular, @imageUrl, @isActive,
-      @productType, @parentId, @variantLabel, @variantOptions, @bundleItems, @displayId
+      @productType, @parentId, @variantLabel, @variantOptions, @bundleItems
     )
     ON CONFLICT(id) DO UPDATE SET
       sku = excluded.sku,
-      display_id = COALESCE(excluded.display_id, products.display_id),
+      display_id = COALESCE(NULLIF(TRIM(excluded.display_id), ''), products.display_id),
       barcode = excluded.barcode,
       name = excluded.name,
       category_id = excluded.category_id,
@@ -424,7 +433,6 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
       variant_label = excluded.variant_label,
       variant_options = excluded.variant_options,
       bundle_items = excluded.bundle_items,
-      display_id = excluded.display_id,
       updated_at = datetime('now')
   `
   );
@@ -493,7 +501,6 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
       variantLabel: row.variantLabel,
       variantOptions: row.variantOptions,
       bundleItems: row.bundleItems,
-      displayId: row.displayId ?? null,
     });
     insertedIds.add(row.id);
     if (row.parentId) {
@@ -1015,16 +1022,22 @@ function upsertInvoiceFromCloud(db, sale, local, isDocument) {
     withFreshInvoiceUid((invoiceUid) => insertInvoice.get({ ...row, invoiceUid }));
   }
 
+  const previousItems = new Map(db.prepare(`
+    SELECT id, product_id AS productId, product_display_id AS productDisplayId
+    FROM invoice_items WHERE invoice_id = ?
+  `).all(id).map((line) => [line.id, line]));
   db.prepare(`DELETE FROM invoice_items WHERE invoice_id = ?`).run(id);
   db.prepare(`DELETE FROM invoice_taxes WHERE invoice_id = ?`).run(id);
 
   const insertItem = db.prepare(
     `
     INSERT INTO invoice_items (
-      id, invoice_id, product_id, sku, name, qty,
+      id, invoice_id, product_id, product_display_id, sku, name, qty,
       unit_price, discount, tax, line_total, is_returned, original_item_id
     ) VALUES (
-      @id, @invoiceId, @productId, @sku, @name, @qty,
+      @id, @invoiceId, @productId,
+      COALESCE(@productDisplayId, (SELECT NULLIF(TRIM(display_id), '') FROM products WHERE id = @productId)),
+      @sku, @name, @qty,
       @unitPrice, @discount, @tax, @lineTotal, @isReturned, @originalItemId
     )
   `
@@ -1042,10 +1055,13 @@ function upsertInvoiceFromCloud(db, sale, local, isDocument) {
     const name = String(line.name ?? sku ?? 'Item');
     if (!sku && !name) continue;
 
+    const lineId = line.invoiceItemId ?? line.id ?? randomUUID();
+    const previous = previousItems.get(lineId);
     insertItem.run({
-      id: line.invoiceItemId ?? line.id ?? randomUUID(),
+      id: lineId,
       invoiceId: id,
       productId,
+      productDisplayId: productId && previous?.productId === productId ? previous.productDisplayId : null,
       sku: sku || name,
       name,
       qty,

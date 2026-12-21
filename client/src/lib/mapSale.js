@@ -8,6 +8,7 @@ function mapGivenLine(line) {
     productId: line.productId,
     name: line.name,
     sku: line.sku,
+    productDisplayId: line.productDisplayId ?? null,
     qty: Number(line.qty) || 0,
     unitPrice: Number(line.unitPrice) || 0,
     discount: Number(line.discount) || 0,
@@ -27,6 +28,7 @@ export function mapSaleItem(item) {
     name: item.name,
     variantLabel: item.variantLabel || null,
     sku: item.sku,
+    productDisplayId: item.productDisplayId ?? null,
     // Product thumb for cart lines; emoji only if imageUrl is missing
     imageUrl: item.imageUrl || null,
     emoji: '🛒',
@@ -144,6 +146,7 @@ export function mapCheckoutReceipt(data, { cashierName, cashierId } = {}) {
       name: i.name,
       variantLabel: i.variantLabel || null,
       sku: i.sku,
+      productDisplayId: i.productDisplayId ?? null,
       qty: Number(i.qty) || 0,
       unitPrice: Number(i.unitPrice) || 0,
       returned: Boolean(i.isReturned || i.returned),

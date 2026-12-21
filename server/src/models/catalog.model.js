@@ -110,18 +110,21 @@ export function listSubcategories(categoryId) {
 
 export function findBySkuOrBarcode(code) {
   const db = connectDb();
-  const row =
-    db
-      .prepare(
-        `
-      SELECT ${PRODUCT_FIELDS}
-      ${PRODUCT_JOIN}
-      WHERE p.is_active = 1 AND (p.sku = ? OR p.barcode = ?)
-      LIMIT 1
-    `
-      )
-      .get(code, code) || null;
-  return decorateProduct(row);
+  const lookup = (condition) => db.prepare(`
+    SELECT ${PRODUCT_FIELDS}
+    ${PRODUCT_JOIN}
+    WHERE p.is_active = 1 AND (${condition})
+    LIMIT 2
+  `).all({ code });
+  const unified = lookup('p.display_id = @code COLLATE NOCASE');
+  const matches = unified.length ? unified : lookup('p.sku = @code OR p.barcode = @code');
+  if (matches.length > 1) {
+    const err = new Error('This code matches multiple products. Select the product from the search results.');
+    err.statusCode = 409;
+    err.code = 'AMBIGUOUS_PRODUCT_CODE';
+    throw err;
+  }
+  return decorateProduct(matches[0]);
 }
 
 export function findProductById(id) {
@@ -215,6 +218,7 @@ export function listProducts({ categoryId, subcategoryId, q, popular, page, page
     where.push(`(
       p.name LIKE @q
       OR p.sku LIKE @q
+      OR p.display_id LIKE @q
       OR IFNULL(p.barcode, '') LIKE @q
       OR IFNULL(p.variant_label, '') LIKE @q
       OR IFNULL(p.variant_options, '') LIKE @q

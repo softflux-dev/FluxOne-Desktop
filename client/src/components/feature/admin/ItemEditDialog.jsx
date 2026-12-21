@@ -102,7 +102,7 @@ export default function ItemEditDialog({ product, open, onClose, onSaved }) {
         <DialogHeader>
           <DialogTitle>
             {t('itemsRate.dialogTitle', {
-              sku: source?.sku || product?.sku || '',
+              sku: source?.displayId || product?.displayId || t('shared.productIdUnavailable'),
             })}
           </DialogTitle>
           <DialogDescription className="flex items-center gap-2">

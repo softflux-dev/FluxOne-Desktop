@@ -155,7 +155,7 @@ export default function BundleDetailDialog({ open, onOpenChange, bundle }) {
 
                     <div className="flex items-center justify-between gap-2 mt-1.5">
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium bg-muted text-muted-foreground border border-border/50 truncate">
-                        {details.sku || t('shared.emDash', { defaultValue: '—' })}
+                        {details.displayId || t('shared.productIdUnavailable')}
                       </span>
 
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border shrink-0 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 tabular-nums">

@@ -86,6 +86,9 @@ export default function ProductCard({ product: p, onSelect, onViewBundle }) {
           </span>
         </div>
 
+        <span className="truncate pl-1.5 text-[11px] text-muted-foreground sm:pl-2">
+          {p.displayId || t('shared.productIdUnavailable')}
+        </span>
         {p.variantLabel ? (
           <span className="truncate pl-1.5 text-[11px] text-muted-foreground sm:pl-2">
             {p.variantLabel}

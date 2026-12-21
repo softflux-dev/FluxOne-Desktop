@@ -97,7 +97,7 @@ export default function ExchangeBanner() {
                   </span>
                   <span className="text-amber-800/80 dark:text-amber-200/70">
                     {t('exchangeBanner.givenLineMeta', {
-                      sku: line.sku,
+                      sku: line.productDisplayId || t('shared.productIdUnavailable'),
                       qty: line.qty,
                       amount: formatMoney(
                         line.lineTotal ?? line.unitPrice * line.qty,

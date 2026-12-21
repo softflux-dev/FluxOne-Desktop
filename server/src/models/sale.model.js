@@ -198,6 +198,7 @@ const ITEM_WITH_IMAGE = `
   i.id,
   i.tab_id AS tabId,
   i.product_id AS productId,
+  NULLIF(TRIM(p.display_id), '') AS productDisplayId,
   i.sku,
   i.name,
   i.qty,

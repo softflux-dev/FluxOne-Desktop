@@ -235,6 +235,9 @@ export default function ReceiptSlip({ invoice, store }) {
                 ) : (
                   item.name
                 )}
+                <div className="text-[10px] text-neutral-500">
+                  {item.productDisplayId || t('shared.productIdUnavailable')}
+                </div>
               </td>
               <td className="py-1 text-center tabular-nums">{item.qty}</td>
               <td className="py-1 text-end tabular-nums">

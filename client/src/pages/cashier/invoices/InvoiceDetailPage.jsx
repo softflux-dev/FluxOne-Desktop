@@ -158,7 +158,7 @@ export default function InvoiceDetailPage() {
               <thead>
                 <tr className="border-b text-start text-muted-foreground">
                   <th className="py-2 font-medium">{t('invoices.colItem')}</th>
-                  <th className="py-2 font-medium">{t('invoices.colId')}</th>
+                  <th className="py-2 font-medium">{t('shared.productId')}</th>
                   <th className="py-2 font-medium">{t('invoices.colQty')}</th>
                   <th className="py-2 text-end font-medium">{t('invoices.colPrice')}</th>
                 </tr>
@@ -182,7 +182,7 @@ export default function InvoiceDetailPage() {
                         </span>
                       ) : null}
                     </td>
-                    <td className="py-2">{i.sku}</td>
+                    <td className="py-2">{i.productDisplayId || t('shared.productIdUnavailable')}</td>
                     <td className="py-2">{i.qty}</td>
                     <td className="py-2 text-end">
                       {formatMoney(i.unitPrice * i.qty)}

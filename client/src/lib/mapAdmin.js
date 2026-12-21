@@ -1,4 +1,5 @@
 import { parseApiDate } from '@/api/result'
+import i18n from '@/i18n'
 import { mapApiProduct } from '@/lib/mapProduct'
 import { adminLogStats } from '@/config/adminLogs'
 import { initialsFromName } from '@/lib/initials'
@@ -28,7 +29,7 @@ function formatLogDetail(row, details) {
     if (details.name) {
       return `${details.name} price/discount updated`
     }
-    if (details.sku) return String(details.sku)
+    if (row.entityType !== 'product' && details.sku) return String(details.sku)
   }
   if (row.details && typeof row.details === 'string' && !details) {
     return row.details
@@ -49,7 +50,9 @@ export function mapAdminLog(row) {
     actorName: row.actorName || '—',
     actorRole: row.actorRole || '',
     action: row.action || '',
-    reference: row.entityId || details?.sku || details?.cashierUserId || '—',
+    reference: row.entityType === 'product'
+      ? row.productDisplayId || i18n.t('shared.productIdUnavailable')
+      : row.entityId || details?.sku || details?.cashierUserId || '—',
     detail: formatLogDetail(row, details),
   }
 }

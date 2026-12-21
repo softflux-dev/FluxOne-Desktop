@@ -54,7 +54,7 @@ export default function BundleDetailsDialog({ bundle, open, onClose }) {
                     <TableHead className="pl-4">
                       {t('itemsRate.colName', { defaultValue: 'Name' })}
                     </TableHead>
-                    <TableHead>{t('itemsRate.colSku', { defaultValue: 'SKU' })}</TableHead>
+                    <TableHead>{t('itemsRate.colSku', { defaultValue: 'Product ID' })}</TableHead>
                     <TableHead className="text-right">
                       {t('itemsRate.bundleQty', { defaultValue: 'Qty' })}
                     </TableHead>
@@ -87,7 +87,7 @@ export default function BundleDetailsDialog({ bundle, open, onClose }) {
                           </div>
                         </TableCell>
                         <TableCell className="font-mono text-xs">
-                          {details.sku || t('shared.emDash', { defaultValue: '—' })}
+                          {details.displayId || t('shared.productIdUnavailable')}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {details.quantity}

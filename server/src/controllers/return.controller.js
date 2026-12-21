@@ -127,6 +127,7 @@ export function create(req, res) {
       const stocks = selected.map((line) => ({
         productId: line.productId,
         sku: line.sku,
+        productDisplayId: line.productDisplayId,
         stock: returnModel.getStock(line.productId)?.stock ?? null,
       }));
 

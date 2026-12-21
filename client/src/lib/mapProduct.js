@@ -48,7 +48,7 @@ export function mapApiProduct(product) {
     productType,
     parentId: product.parentId || null,
     variantLabel: product.variantLabel || null,
-    displayId: product.displayId || null,
+    displayId: product.displayId ?? product.display_id ?? null,
     variantOptions: parseOptions(product.variantOptions),
     bundleItems: parseOptions(product.bundleItems),
     isVariantParent,

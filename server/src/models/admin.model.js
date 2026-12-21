@@ -12,7 +12,7 @@ const PRODUCT_DETAIL_FIELDS = `
   p.stock, p.is_popular AS isPopular,
   p.is_active AS isActive, p.updated_at AS updatedAt,
   p.product_type AS productType, p.parent_id AS parentId,
-  p.variant_label AS variantLabel,
+  p.variant_label AS variantLabel, p.bundle_items AS bundleItems,
   c.name AS categoryName, s.name AS subcategoryName
 `;
 
@@ -38,6 +38,7 @@ export function findProduct(id) {
   if (!row) return null;
   return {
     ...row,
+    bundleItems: resolveBundleItems(row.bundleItems),
     isPopular: Boolean(row.isPopular),
     isActive: Boolean(row.isActive),
     offerId: row.offerId || null,
@@ -101,7 +102,8 @@ export function listProductChildren(parentId) {
       ORDER BY p.variant_label ASC, p.name ASC, p.sku ASC
     `
     )
-    .all(parentId);
+    .all(parentId)
+    .map((row) => ({ ...row, bundleItems: resolveBundleItems(row.bundleItems) }));
 }
 
 export function listTaxRules() {

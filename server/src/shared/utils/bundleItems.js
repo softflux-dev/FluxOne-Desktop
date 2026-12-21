@@ -107,7 +107,7 @@ export function resolveBundleItems(value) {
 
   const db = connectDb();
   const findById = db.prepare(
-    'SELECT id, sku, name, price, image_url AS imageUrl FROM products WHERE id = ? LIMIT 1'
+    `SELECT id, sku, name, price, image_url AS imageUrl, NULLIF(TRIM(display_id), '') AS displayId FROM products WHERE id = ? LIMIT 1`
   );
   const findBySku = db.prepare(
     'SELECT id, sku, name, price, image_url AS imageUrl FROM products WHERE sku = ? LIMIT 1'
@@ -129,7 +129,6 @@ export function resolveBundleItems(value) {
     const sku = getComponentSku(item, nested);
     const price = getComponentPrice(item, nested);
     const imageUrl = getComponentImageUrl(item, nested);
-    if (name && sku && price !== undefined && imageUrl !== undefined) return entry;
 
     const identifier = getComponentIdentifier(item, nested);
     const barcode = firstValue(
@@ -138,18 +137,23 @@ export function resolveBundleItems(value) {
       item.product_barcode,
       nested.barcode
     );
+    const verifiedProduct = identifier != null ? findById.get(String(identifier)) : null;
+    if (name && sku && price !== undefined && imageUrl !== undefined) {
+      return { ...item, displayId: verifiedProduct?.displayId ?? null };
+    }
     const product =
-      (identifier != null && findById.get(String(identifier))) ||
+      verifiedProduct ||
       (sku != null && findBySku.get(String(sku))) ||
       (barcode != null && findByBarcode.get(String(barcode))) ||
       (identifier != null && findBySku.get(String(identifier))) ||
       (identifier != null && findByBarcode.get(String(identifier)));
-    if (!product) return item;
+    if (!product) return { ...item, displayId: null };
 
     return {
       ...item,
       name: name ?? product.name,
       sku: sku ?? product.sku,
+      displayId: verifiedProduct?.displayId ?? null,
       ...(price === undefined ? { unitPrice: Number(product.price) || 0 } : {}),
       ...(imageUrl === undefined ? { imageUrl: product.imageUrl || null } : {}),
     };
