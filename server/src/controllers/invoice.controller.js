@@ -14,7 +14,8 @@ export { printPayload };
 export function list(req, res) {
   try {
     const q = req.validatedQuery || {};
-    const documents = invoiceModel.listInvoices(q, { includeHistory: true, employeeId: req.auth.employeeId });
+    const scope = invoiceModel.cashierInvoiceScope(req.auth.employeeId);
+    const documents = invoiceModel.listInvoices(q, { ...scope, includeHistory: true });
     const latestBySale = new Map();
     const invoices = [];
     for (const document of documents) {
@@ -32,7 +33,7 @@ export function list(req, res) {
 // Detail
 export function getById(req, res) {
   try {
-    const scope = { employeeId: req.auth.employeeId };
+    const scope = invoiceModel.cashierInvoiceScope(req.auth.employeeId);
     const bundle = invoiceModel.getBundleByUid(req.params.id, scope);
     if (!bundle) return error(res, 'Invoice not found', 404);
     const parent = bundle.invoice.visibleParentInvoiceUid
@@ -55,7 +56,8 @@ export function getById(req, res) {
 // Print / reprint slip
 export function print(req, res) {
   try {
-    const bundle = invoiceModel.getBundleByUid(req.params.id, { includeAllocations: false, employeeId: req.auth.employeeId });
+    const scope = invoiceModel.cashierInvoiceScope(req.auth.employeeId);
+    const bundle = invoiceModel.getBundleByUid(req.params.id, { ...scope, includeAllocations: false });
     if (!bundle) return error(res, 'Invoice not found', 404);
     return success(res, {
       print: printPayload(bundle),

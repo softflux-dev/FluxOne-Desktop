@@ -38,31 +38,37 @@ const exchangeCount = (scoped) => `(
   SELECT COUNT(*) FROM exchange_events ee JOIN invoices adjusted ON adjusted.id = ee.invoice_id
   WHERE (adjusted.id = i.id OR adjusted.original_invoice_id = i.id
      OR adjusted.parent_invoice_uid = i.invoice_uid)
-  ${scoped ? 'AND adjusted.employee_id = @employeeId' : ''}
+  ${scoped ? 'AND adjusted.branch_id = @branchId' : ''}
 )`;
 
 const VISIBLE_PARENT = `CASE WHEN EXISTS (
   SELECT 1 FROM invoices parent WHERE parent.invoice_uid = i.parent_invoice_uid
-    AND parent.employee_id = @employeeId
+    AND parent.branch_id = @branchId
 ) THEN i.parent_invoice_uid END`;
 
 export function runTx(fn) {
   return connectDb().transaction(fn).immediate();
 }
 
-export function findById(id, { employeeId } = {}) {
-  return findInvoice('id', id, employeeId);
+export function cashierInvoiceScope(employeeId) {
+  const employee = connectDb().prepare('SELECT branch_id AS branchId FROM employees WHERE id = ?')
+    .get(employeeId);
+  return { branchId: employee?.branchId || null };
 }
 
-export function findByUid(uid, { employeeId } = {}) {
+export function findById(id, { branchId } = {}) {
+  return findInvoice('id', id, branchId);
+}
+
+export function findByUid(uid, { branchId } = {}) {
   const normalized = typeof uid === 'string' ? uid.trim().toUpperCase() : '';
-  return isPublicInvoiceId(normalized) ? findInvoice('invoice_uid', normalized, employeeId) : null;
+  return isPublicInvoiceId(normalized) ? findInvoice('invoice_uid', normalized, branchId) : null;
 }
 
-function findInvoice(column, value, employeeId) {
+function findInvoice(column, value, branchId) {
   const db = connectDb();
-  const scoped = employeeId !== undefined;
-  const params = scoped ? { value, employeeId } : { value };
+  const scoped = branchId !== undefined;
+  const params = scoped ? { value, branchId } : { value };
   return (
     db
       .prepare(
@@ -73,22 +79,22 @@ function findInvoice(column, value, employeeId) {
              ${scoped ? `, ${VISIBLE_PARENT} AS visibleParentInvoiceUid` : ''}
       FROM invoices i
       LEFT JOIN employees e ON e.id = i.employee_id
-      WHERE i.${column} = @value ${scoped ? 'AND i.employee_id = @employeeId' : ''}
+      WHERE i.${column} = @value ${scoped ? 'AND i.branch_id = @branchId' : ''}
     `
       )
       .get(params) || null
   );
 }
 
-export function listItems(invoiceId, { includeAllocations = true, employeeId } = {}) {
+export function listItems(invoiceId, { includeAllocations = true, branchId } = {}) {
   const db = connectDb();
-  const scoped = employeeId !== undefined;
+  const scoped = branchId !== undefined;
   const originalItem = scoped ? `CASE WHEN EXISTS (
     SELECT 1 FROM invoice_items source JOIN invoices owner ON owner.id = source.invoice_id
-    WHERE source.id = line.original_item_id AND owner.employee_id = @employeeId
+    WHERE source.id = line.original_item_id AND owner.branch_id = @branchId
   ) THEN original_item_id END` : 'original_item_id';
   const params = { includeAllocations: Number(includeAllocations), invoiceId };
-  if (scoped) params.employeeId = employeeId;
+  if (scoped) params.branchId = branchId;
   return db
     .prepare(
       `
@@ -99,10 +105,12 @@ export function listItems(invoiceId, { includeAllocations = true, employeeId } =
            CASE WHEN is_returned = 1 OR (@includeAllocations AND EXISTS (
              SELECT 1 FROM invoice_items allocation
              WHERE allocation.original_item_id = line.id AND allocation.is_returned = 1
+               ${scoped ? 'AND EXISTS (SELECT 1 FROM invoices document WHERE document.id = allocation.invoice_id AND document.branch_id = @branchId)' : ''}
            )) THEN 1 ELSE 0 END AS isReturned, ${originalItem} AS originalItemId
     FROM invoice_items line
     LEFT JOIN products p ON p.id = line.product_id
     WHERE line.invoice_id = @invoiceId
+      ${scoped ? 'AND line.invoice_id IN (SELECT id FROM invoices WHERE branch_id = @branchId)' : ''}
     ORDER BY line.rowid ASC
   `
     )
@@ -257,21 +265,21 @@ function invoiceBundle(invoice, options) {
   };
 }
 
-export function listChildInvoices(invoice, { employeeId }) {
+export function listChildInvoices(invoice, { branchId }) {
   return connectDb().prepare(`
     SELECT ${INVOICE_FIELDS}, ${VISIBLE_PARENT} AS visibleParentInvoiceUid
     FROM invoices i
-    WHERE i.id <> @id AND i.parent_invoice_uid = @rootUid AND i.employee_id = @employeeId
+    WHERE i.id <> @id AND i.parent_invoice_uid = @rootUid AND i.branch_id = @branchId
     ORDER BY julianday(i.created_at) DESC, i.rowid DESC
-  `).all({ id: invoice.id, rootUid: invoice.visibleParentInvoiceUid ?? invoice.invoiceUid, employeeId });
+  `).all({ id: invoice.id, rootUid: invoice.visibleParentInvoiceUid ?? invoice.invoiceUid, branchId });
 }
 
-export function listInvoices({ date, timeFrom, timeTo, q } = {}, { includeHistory = false, employeeId } = {}) {
+export function listInvoices({ date, timeFrom, timeTo, q } = {}, { includeHistory = false, branchId } = {}) {
   const clauses = [];
   const params = {};
-  const scoped = employeeId !== undefined;
-  const ownership = scoped ? 'i.employee_id = @employeeId' : '';
-  if (scoped) params.employeeId = employeeId;
+  const scoped = branchId !== undefined;
+  const branchFilter = scoped ? 'i.branch_id = @branchId' : '';
+  if (scoped) params.branchId = branchId;
   const localAt = shopLocalCreatedAt('i');
   const window = invoiceShopWindow({ date, timeFrom, timeTo });
 
@@ -293,7 +301,7 @@ export function listInvoices({ date, timeFrom, timeTo, q } = {}, { includeHistor
     params.q = `%${q}%`;
   }
 
-  const filters = [...clauses, ...(scoped ? [ownership] : [])];
+  const filters = [...clauses, ...(scoped ? [branchFilter] : [])];
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
   const familyKey = `COALESCE(${scoped ? VISIBLE_PARENT : 'i.parent_invoice_uid'}, i.invoice_uid)`;
   const history = includeHistory && clauses.length > 0;
@@ -313,6 +321,7 @@ export function listInvoices({ date, timeFrom, timeTo, q } = {}, { includeHistor
                WHERE line.invoice_id = i.id AND line.is_returned = 0 AND EXISTS (
                  SELECT 1 FROM invoice_items allocation
                  WHERE allocation.original_item_id = line.id AND allocation.is_returned = 1
+               ${scoped ? 'AND EXISTS (SELECT 1 FROM invoices document WHERE document.id = allocation.invoice_id AND document.branch_id = @branchId)' : ''}
                )
              ) AS itemCount,
              i.subtotal, i.discount, i.tax, i.total, i.type,
@@ -332,7 +341,7 @@ export function listInvoices({ date, timeFrom, timeTo, q } = {}, { includeHistor
              ) AS items
       FROM invoices i
       ${history ? `JOIN families ON families.familyUid = ${familyKey}
-        LEFT JOIN matching ON matching.id = i.id ${scoped ? `WHERE ${ownership}` : ''}` : where}
+        LEFT JOIN matching ON matching.id = i.id ${scoped ? `WHERE ${branchFilter}` : ''}` : where}
       -- created_at mixes 'YYYY-MM-DD HH:MM:SS' (this till) and ISO 'T…Z' (restored from cloud): sort by time, not text
       ORDER BY julianday(i.created_at) DESC, i.rowid DESC
     `

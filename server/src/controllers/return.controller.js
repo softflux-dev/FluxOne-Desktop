@@ -23,7 +23,7 @@ import * as posCounterModel from '../models/posCounter.model.js';
 // Return selected invoice lines (itemIds = invoice_items.id)
 export function create(req, res) {
   try {
-    const scope = { employeeId: req.auth.employeeId };
+    const scope = invoiceModel.cashierInvoiceScope(req.auth.employeeId);
     const invoice = invoiceModel.findByUid(req.params.id, scope);
     if (!invoice) return error(res, 'Invoice not found', 404);
     const drawer = requireDrawer(
@@ -37,7 +37,7 @@ export function create(req, res) {
         throw Object.assign(new Error('Finish or void the open exchange tab before returning'), { statusCode: 409 });
       }
 
-      const byId = new Map(invoiceModel.listItems(invoice.id).map((line) => [line.id, line]));
+      const byId = new Map(invoiceModel.listItems(invoice.id, scope).map((line) => [line.id, line]));
       const selected = [...new Set(req.body.itemIds)].map((id) => {
         const line = byId.get(id);
         if (!line || line.isReturned) {

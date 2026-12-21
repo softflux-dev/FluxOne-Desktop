@@ -18,7 +18,7 @@ export function insertEvent(row) {
   ).run(row);
 }
 
-export function listByInvoice(invoiceId, { employeeId }) {
+export function listByInvoice(invoiceId, { branchId }) {
   const db = connectDb();
   const productById = db.prepare(`SELECT NULLIF(TRIM(display_id), '') AS displayId FROM products WHERE id = ?`);
   const withDisplayId = (line) => ({
@@ -37,12 +37,13 @@ export function listByInvoice(invoiceId, { employeeId }) {
            ee.created_at AS createdAt
     FROM exchange_events ee JOIN invoices i ON i.id = ee.invoice_id
     JOIN invoices requested ON requested.id = ?
-    WHERE i.employee_id = ? AND (i.id = requested.id OR i.original_invoice_id = requested.id
+    WHERE requested.branch_id = ? AND i.branch_id = requested.branch_id
+      AND (i.id = requested.id OR i.original_invoice_id = requested.id
        OR i.parent_invoice_uid = requested.invoice_uid)
     ORDER BY ee.created_at ASC, ee.id ASC
   `
     )
-    .all(invoiceId, employeeId)
+    .all(invoiceId, branchId)
     .map((row) => {
       let given = [];
       let received = [];

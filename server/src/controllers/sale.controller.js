@@ -29,11 +29,11 @@ import { printPayload, publicInvoiceDetail, publicItem } from '../shared/utils/i
 import * as outboxHooks from '../modules/sync/outboxHooks.js';
 import * as posCounterModel from '../models/posCounter.model.js';
 
-function canViewTab(tab, employeeId) {
-  return !tab.exchangeInvoiceId || Boolean(invoiceModel.findById(tab.exchangeInvoiceId, { employeeId }));
+function canViewTab(tab, scope) {
+  return !tab.exchangeInvoiceId || Boolean(invoiceModel.findById(tab.exchangeInvoiceId, scope));
 }
 
-function givenForExchangeTab(tab) {
+function givenForExchangeTab(tab, scope) {
   if (tab.mode !== TAB_MODE.EXCHANGE || !tab.exchangeInvoiceId) return [];
   let ids = [];
   try {
@@ -44,7 +44,7 @@ function givenForExchangeTab(tab) {
   if (!ids.length) return [];
   const idSet = new Set(ids);
   return invoiceModel
-    .listItems(tab.exchangeInvoiceId)
+    .listItems(tab.exchangeInvoiceId, scope)
     .filter((line) => idSet.has(line.id) && !line.isReturned)
     .map(snapshotLine);
 }
@@ -54,9 +54,10 @@ export function listTabs(req, res) {
   try {
     const { employeeId } = req.auth;
     const drawer = requireDrawer(employeeId);
+    const scope = invoiceModel.cashierInvoiceScope(employeeId);
     const tabs = saleModel.listOpenTabs(employeeId, drawer.id)
-      .filter((tab) => canViewTab(tab, employeeId))
-      .map((tab) => publicTab(tab, saleModel.listItems(tab.id), { given: givenForExchangeTab(tab) }));
+      .filter((tab) => canViewTab(tab, scope))
+      .map((tab) => publicTab(tab, saleModel.listItems(tab.id), { given: givenForExchangeTab(tab, scope) }));
     return success(res, { tabs, cashDrawerId: drawer.id });
   } catch (err) {
     return error(res, err.message || 'Failed to list tabs', err.statusCode || 500, err.code || null);
@@ -194,11 +195,12 @@ export function totals(req, res) {
     const drawer = requireDrawer(req.auth.employeeId);
     const tab = saleModel.findOpenTab(req.params.id, req.auth.employeeId);
     if (!tab || tab.cashDrawerId !== drawer.id) return error(res, 'Sale tab not found', 404);
-    if (!canViewTab(tab, req.auth.employeeId)) return error(res, 'Sale tab not found', 404);
+    const scope = invoiceModel.cashierInvoiceScope(req.auth.employeeId);
+    if (!canViewTab(tab, scope)) return error(res, 'Sale tab not found', 404);
     const items = saleModel.listItems(tab.id);
     const bill = saleModel.computeTotals(items);
     // Recompute exchanged credit from remaining given lines — never trust a stored value
-    const givenLines = givenForExchangeTab(tab);
+    const givenLines = givenForExchangeTab(tab, scope);
     const exchangedCredit = money(
       givenLines.reduce((s, line) => s + Number(line.lineTotal || 0), 0),
     );

@@ -55,12 +55,12 @@ export function checkoutExchange(req, res, { drawer, tab }) {
       return error(res, 'Exchange tab is missing original invoice lines', 400);
     }
 
-    const scope = { employeeId: req.auth.employeeId };
+    const scope = invoiceModel.cashierInvoiceScope(req.auth.employeeId);
     const invoice = invoiceModel.findById(tab.exchangeInvoiceId, scope);
     if (!invoice) return error(res, 'Invoice not found', 404);
     if (invoice.type === INVOICE_TYPE.RETURN) return error(res, 'Cannot exchange a returned invoice', 400);
 
-    const originalItems = invoiceModel.listItems(invoice.id);
+    const originalItems = invoiceModel.listItems(invoice.id, scope);
     const exchangedLines = originalItems.filter((i) => exchangedItemIds.includes(i.id) && !i.isReturned);
     if (exchangedLines.length !== exchangedItemIds.length) {
       return error(res, 'Original exchange lines are no longer on the invoice', 400);
@@ -88,7 +88,7 @@ export function checkoutExchange(req, res, { drawer, tab }) {
       if (!currentTab || currentTab.exchangedItemIds !== tab.exchangedItemIds) {
         throw Object.assign(new Error('Exchange tab is closed or has changed'), { statusCode: 409 });
       }
-      const eligible = new Set(invoiceModel.listItems(invoice.id).filter((line) => !line.isReturned).map((line) => line.id));
+      const eligible = new Set(invoiceModel.listItems(invoice.id, scope).filter((line) => !line.isReturned).map((line) => line.id));
       if (exchangedLines.some((line) => !eligible.has(line.id))) {
         throw Object.assign(new Error('Original exchange lines are no longer available'), { statusCode: 409 });
       }
