@@ -8,6 +8,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { BrandLogo } from '@/components/shared/BrandLogo'
 import { Badge } from '@/components/ui/badge'
+import { SyncBadge } from '@/layouts/Navbar/SyncBadge'
 import { NotificationBell } from '@/layouts/Navbar/NotificationBell'
 import { LanguageSelect } from '@/layouts/Navbar/LanguageSelect'
 import { UserMenu } from '@/layouts/Navbar/UserMenu'
@@ -78,6 +79,7 @@ export function AdminTopNav() {
       </div>
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <SyncBadge />
         <Badge
           variant="secondary"
           className={cn(

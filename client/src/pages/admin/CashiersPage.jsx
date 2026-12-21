@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   Ban, ChevronDown, ChevronLeft, ChevronRight, Clock3, Eye, LockOpen, Mail,
-  Monitor, MonitorOff, Pencil, Phone, Printer, RefreshCw, ScanLine, Search,
+  Monitor, MonitorOff, Pencil, Phone, Printer, ScanLine, Search,
   UserCheck, UserX, Users, X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -18,7 +18,6 @@ import ConfirmDialog from '@/components/shared/ConfirmDialog'
 import PageHeader from '@/components/shared/PageHeader'
 import EditCashierDialog from '@/components/feature/admin/EditCashierDialog'
 import { useAdminCashiers } from '@/hooks/useAdminCashiers'
-import { useSync } from '@/hooks/useSync'
 import { cn } from '@/lib/utils'
 
 const PAGE_SIZES = [8, 16, 32]
@@ -199,7 +198,6 @@ function StatCard({ icon: Icon, label, value, tone }) {
 export default function CashiersPage() {
   const { t } = useTranslation()
   const { cashiers, branchStaff, isLoading, updateCashier, isUpdating, error, refetch } = useAdminCashiers()
-  const { runSync, isLoading: syncing, isOnline } = useSync()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const [type, setType] = useState('')
@@ -337,19 +335,6 @@ export default function CashiersPage() {
                 {t('shared.clearFilters', { defaultValue: 'Clear filters' })}
               </Button>
             ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              className="ms-auto h-10 rounded-xl border-primary/30 text-primary hover:bg-[var(--brand-soft)]"
-              disabled={!isOnline || syncing}
-              onClick={async () => {
-                const result = await runSync()
-                if (!result.success) toast.error(result.error)
-              }}
-            >
-              <RefreshCw className={syncing ? 'animate-spin' : undefined} />
-              {t('syncPage.syncNow')}
-            </Button>
           </div>
 
           {/* Table */}
