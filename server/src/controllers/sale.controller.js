@@ -29,6 +29,10 @@ import { printPayload, publicInvoiceDetail, publicItem } from '../shared/utils/i
 import * as outboxHooks from '../modules/sync/outboxHooks.js';
 import * as posCounterModel from '../models/posCounter.model.js';
 
+function canViewTab(tab, employeeId) {
+  return !tab.exchangeInvoiceId || Boolean(invoiceModel.findById(tab.exchangeInvoiceId, { employeeId }));
+}
+
 function givenForExchangeTab(tab) {
   if (tab.mode !== TAB_MODE.EXCHANGE || !tab.exchangeInvoiceId) return [];
   let ids = [];
@@ -48,11 +52,11 @@ function givenForExchangeTab(tab) {
 // List open sale tabs (+ items)
 export function listTabs(req, res) {
   try {
-    const drawer = requireDrawer(req.auth.employeeId);
-    const tabs = saleModel.listOpenTabs(req.auth.employeeId, drawer.id).map((tab) => {
-      const items = saleModel.listItems(tab.id);
-      return publicTab(tab, items, { given: givenForExchangeTab(tab) });
-    });
+    const { employeeId } = req.auth;
+    const drawer = requireDrawer(employeeId);
+    const tabs = saleModel.listOpenTabs(employeeId, drawer.id)
+      .filter((tab) => canViewTab(tab, employeeId))
+      .map((tab) => publicTab(tab, saleModel.listItems(tab.id), { given: givenForExchangeTab(tab) }));
     return success(res, { tabs, cashDrawerId: drawer.id });
   } catch (err) {
     return error(res, err.message || 'Failed to list tabs', err.statusCode || 500, err.code || null);
@@ -190,6 +194,7 @@ export function totals(req, res) {
     const drawer = requireDrawer(req.auth.employeeId);
     const tab = saleModel.findOpenTab(req.params.id, req.auth.employeeId);
     if (!tab || tab.cashDrawerId !== drawer.id) return error(res, 'Sale tab not found', 404);
+    if (!canViewTab(tab, req.auth.employeeId)) return error(res, 'Sale tab not found', 404);
     const items = saleModel.listItems(tab.id);
     const bill = saleModel.computeTotals(items);
     // Recompute exchanged credit from remaining given lines — never trust a stored value

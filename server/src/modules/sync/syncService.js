@@ -155,7 +155,7 @@ export async function pullBootstrap(branchId) {
   const data = await cloudClient.getBootstrap(resolvedBranchId);
   const counts = applyBootstrap(await enrichStaffSnapshot(data, resolvedBranchId), { deferBootstrapDone: true });
 
-  const sales = await pullAllSalesPages(resolvedBranchId);
+  const sales = await pullAllSalesPages(resolvedBranchId, invoiceHistoryVersion(data));
   const salesStats = applyCloudSales(sales.items);
 
   markBootstrapDone();
@@ -173,7 +173,13 @@ export async function pullBootstrap(branchId) {
   };
 }
 
-async function pullAllSalesPages(branchId) {
+function invoiceHistoryVersion(data) {
+  if (cloudClient.invoiceDocumentPushEnabled() && data?.capabilities?.invoiceDocumentVersion === 2) {
+    return 2;
+  }
+}
+
+async function pullAllSalesPages(branchId, invoiceContractVersion) {
   const metaBranchId = branchId || syncMetaModel.getSyncMeta()?.branchId;
   if (!metaBranchId) {
     return { items: [], total: 0, pageCount: 0 };
@@ -189,6 +195,7 @@ async function pullAllSalesPages(branchId) {
       branchId: metaBranchId,
       page,
       limit: SALES_PAGE_LIMIT,
+      invoiceContractVersion,
     });
     const items = Array.isArray(result.items) ? result.items : [];
     allItems.push(...items);
@@ -197,11 +204,10 @@ async function pullAllSalesPages(branchId) {
     total = Number(pagination.total) || allItems.length;
     pageCount = Math.max(1, Number(pagination.pageCount) || 1);
 
-    if (items.length === 0 || items.length < SALES_PAGE_LIMIT) {
+    if (items.length === 0) {
       break;
     }
     page += 1;
-    if (page > pageCount) break;
   }
 
   return { items: allItems, total, pageCount };
@@ -221,7 +227,13 @@ export async function pullDelta() {
   try {
     const data = await cloudClient.getDelta(meta.branchId, since);
     const counts = applyDelta(await enrichStaffSnapshot(data, meta.branchId));
-    return { pulled: true, counts, raw: data };
+    const result = { pulled: true, counts, raw: data };
+    const version = invoiceHistoryVersion(data);
+    if (version) {
+      const history = await pullAllSalesPages(meta.branchId, version);
+      result.sales = applyCloudSales(history.items);
+    }
+    return result;
   } catch (error) {
     if (isCloudError(error) && error.status === 403) {
       return {
@@ -685,7 +697,7 @@ async function pullDeltaSafe() {
  * Sync cycle order:
  *  1) PUSH pending local events first (sales reach the cloud before a pull
  *     can overwrite local product/stock state)
- *  2) PULL delta (catalog / inventory)
+ *  2) PULL catalog and inventory delta, followed by invoice history when v2 is enabled.
  */
 export async function runSyncCycle({ batchSize = SYNC_PUSH_MAX_EVENTS } = {}) {
   const meta = syncMetaModel.getSyncMeta();

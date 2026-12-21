@@ -250,7 +250,7 @@ export function sumReturnLineTotals(lines = []) {
 }
 
 // Print / reprint payload → ReceiptSlip shape
-export function mapInvoicePrint(data, { cashierName, cashierId } = {}) {
+export function mapInvoicePrint(data) {
   const print = data?.print || {}
   const invoice = data?.invoice || {}
   const items = (data?.items || print.items || []).map(mapInvoiceItem).filter(Boolean)
@@ -295,8 +295,8 @@ export function mapInvoicePrint(data, { cashierName, cashierId } = {}) {
   return {
     ...mapInvoiceIdentifiers(invoice, print),
     createdAt: toStoreTime(print.createdAt || invoice.createdAt),
-    cashier: cashierName || 'Cashier',
-    cashierId: cashierId || invoice.employeeId || '',
+    cashier: print.employeeName || invoice.employeeName || 'Cashier',
+    cashierId: print.employeeId || invoice.employeeId || '',
     customer: 'Walk-in Customer',
     items,
     returnedItems,

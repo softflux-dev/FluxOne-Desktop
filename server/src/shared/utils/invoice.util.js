@@ -19,11 +19,12 @@ export function publicItem(row) {
 /** Safe invoice row for list / table UI. */
 export function publicInvoiceRow(row) {
   const exchangeCount = Number(row.exchangeCount) || 0;
+  const { visibleParentInvoiceUid = row.parentInvoiceUid } = row;
   return {
     id: row.invoiceUid ?? row.id,
     invoiceId: row.invoiceUid ?? row.id,
     saleNumber: row.saleNumber ?? null,
-    originalInvoiceId: row.parentInvoiceUid ?? null,
+    originalInvoiceId: visibleParentInvoiceUid ?? null,
     documentKind: row.documentKind ?? null,
     createdAt: row.createdAt,
     itemCount: row.itemCount,
@@ -83,6 +84,7 @@ export function sumInvoiceLineTotals(lines = []) {
 export function printPayload(bundle, extras = {}) {
   const { returnedItems: providedReturns, ...printExtras } = extras;
   const invoice = bundle.invoice;
+  const { visibleParentInvoiceUid = invoice.parentInvoiceUid } = invoice;
   const items = bundle.items.map(publicItem);
   const returnedItems = Array.isArray(providedReturns)
     ? providedReturns.map(publicItem)
@@ -104,7 +106,9 @@ export function printPayload(bundle, extras = {}) {
   return {
     invoiceId: invoice.invoiceUid ?? invoice.id,
     saleNumber: invoice.saleNumber ?? null,
-    originalInvoiceId: invoice.parentInvoiceUid ?? null,
+    originalInvoiceId: visibleParentInvoiceUid ?? null,
+    employeeId: invoice.employeeId ?? null,
+    employeeName: invoice.employeeName ?? null,
     documentKind: invoice.documentKind ?? null,
     type: invoice.type,
     paymentStatus: invoice.paymentStatus,

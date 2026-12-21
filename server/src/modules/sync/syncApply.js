@@ -886,10 +886,12 @@ function findLocalInvoice(db, invoiceUid, legacyNumber, saleId) {
 }
 
 function resolveEmployeeId(db, cashierUserId) {
-  if (!cashierUserId) return null;
+  if (!isUuid(cashierUserId)) return null;
+  // Synced employee IDs are Web user UUIDs. Older profiles may store the UUID in user_id.
   const row = db
-    .prepare(`SELECT id FROM employees WHERE id = ? LIMIT 1`)
-    .get(cashierUserId);
+    .prepare(`SELECT id FROM employees WHERE id = @userId OR user_id = @userId
+      ORDER BY (id = @userId) DESC LIMIT 1`)
+    .get({ userId: cashierUserId });
   return row?.id ?? null;
 }
 
@@ -914,11 +916,13 @@ function upsertInvoiceFromCloud(db, sale, local, isDocument) {
 
   if (isDocument && local) {
     // The body of an issued invoice is historical. A matching pull can finalize its display number.
+    const employeeId = resolveEmployeeId(db, sale.cashierUserId ?? sale.cashier_user_id);
     db.prepare(`UPDATE invoices SET sale_number = CASE
         WHEN document_kind = 'sale' AND parent_invoice_uid IS NULL THEN COALESCE(?, sale_number)
         ELSE sale_number END,
+      employee_id = COALESCE(employee_id, ?),
       cloud_sale_id = COALESCE(?, cloud_sale_id), cloud_synced_at = datetime('now') WHERE id = ?`)
-      .run(saleNumber, saleId, id);
+      .run(saleNumber, employeeId, saleId, id);
     return true;
   }
 
@@ -965,7 +969,7 @@ function upsertInvoiceFromCloud(db, sale, local, isDocument) {
       sale_number = CASE WHEN excluded.parent_invoice_uid IS NOT NULL
         THEN excluded.sale_number ELSE invoices.sale_number END,
       parent_invoice_uid = COALESCE(excluded.parent_invoice_uid, invoices.parent_invoice_uid),
-      employee_id = excluded.employee_id,
+      employee_id = COALESCE(invoices.employee_id, excluded.employee_id),
       type = excluded.type,
       payment_status = excluded.payment_status,
       item_count = excluded.item_count,
@@ -1059,7 +1063,7 @@ function upsertInvoiceFromCloud(db, sale, local, isDocument) {
 
 /**
  * Restore cloud sales history into local invoices.
- * Does NOT adjust stock. Skips invoices with pending/failed outbox rows (POS wins).
+ * Does not adjust stock. Pending/failed outbox rows protect local invoice contents.
  */
 export function applyCloudSales(rows = []) {
   const list = Array.isArray(rows) ? rows : [];
@@ -1083,6 +1087,10 @@ export function applyCloudSales(rows = []) {
     const pendingKeys = collectPendingOutboxInvoiceKeys(db);
     const observeSequence = db.prepare(`
       UPDATE id_counters SET last_value = MAX(last_value, ?) WHERE name = 'invoice'
+    `);
+    const adoptFinalSaleNumber = db.prepare(`
+      UPDATE invoices SET sale_number = ?
+      WHERE id = ? AND document_kind = 'sale' AND parent_invoice_uid IS NULL
     `);
     const prefix = getCompanyPrefix();
     const hasAdjustments = db.prepare('SELECT 1 FROM invoices WHERE original_invoice_id = ? LIMIT 1');
@@ -1115,13 +1123,21 @@ export function applyCloudSales(rows = []) {
         (local?.id && pendingKeys.has(local.id)) ||
         (local?.cloudSaleId && pendingKeys.has(String(local.cloudSaleId)));
 
+      const isBranchSaleNumber = documentKind === 'sale' && !sale.originalSaleNumber &&
+        saleNumber?.startsWith(`${prefix}-SAL-`);
       if (local && (pendingHit || (!isDocument && hasAdjustments.get(local.id)))) {
+        if (pendingHit && isDocument && documentKind === 'sale' && saleNumber) {
+          // The identity checks above allow history to finalize the display number while
+          // the outbox still waits for a verified push acknowledgment.
+          const { changes } = adoptFinalSaleNumber.run(saleNumber, local.id);
+          if (changes && isBranchSaleNumber) observeSequence.run(Number(saleNumber.slice(-5)));
+        }
         stats.skippedPending += 1;
         continue;
       }
 
       if (upsertInvoiceFromCloud(db, sale, local, isDocument)) {
-        if (documentKind === 'sale' && !sale.originalSaleNumber && saleNumber?.startsWith(`${prefix}-SAL-`)) {
+        if (isBranchSaleNumber) {
           observeSequence.run(Number(saleNumber.slice(-5)));
         }
         stats.applied += 1;

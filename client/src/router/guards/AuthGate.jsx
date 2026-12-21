@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/context/AuthContext'
+import { PosProvider } from '@/context/PosContext'
 import { PATHS } from '@/router/paths'
 
 function AuthBootSplash() {
@@ -21,7 +22,12 @@ export function AuthGate() {
   if (!isAuthenticated) {
     return <Navigate to={PATHS.login} replace state={{ from: location }} />
   }
-  return <Outlet />
+  // A session change resets POS state inside the router, leaving the login flow mounted.
+  return (
+    <PosProvider>
+      <Outlet />
+    </PosProvider>
+  )
 }
 
 // Redirects authenticated users away from splash/login

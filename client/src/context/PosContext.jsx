@@ -7,6 +7,8 @@ import {
   useState,
 } from 'react'
 import { CATALOG_PAGE_SIZE } from '@/config/products'
+import { useAppSelector } from '@/rtk/hooks'
+import { selectAuthEmployee, selectAuthSession } from '@/rtk/features/auth/authSlice'
 
 const PosContext = createContext(null)
 
@@ -15,6 +17,12 @@ const PosContext = createContext(null)
  * Tabs/cart/checkout → sales hooks; invoices → invoice hooks.
  */
 export function PosProvider({ children }) {
+  const employee = useAppSelector(selectAuthEmployee)
+  const session = useAppSelector(selectAuthSession)
+  return <PosSessionProvider key={session?.id ?? employee?.id ?? 'signed-out'}>{children}</PosSessionProvider>
+}
+
+function PosSessionProvider({ children }) {
   const [activeTabId, setActiveTabId] = useState(null)
   const [categoryId, setCategoryId] = useState('all')
   const [subCategory, setSubCategory] = useState('')

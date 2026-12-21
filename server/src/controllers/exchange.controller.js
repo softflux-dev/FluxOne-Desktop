@@ -12,12 +12,12 @@ import * as saleModel from '../models/sale.model.js';
 // Start exchange from an invoice — loads a tab in mode=exchange
 export function start(req, res) {
   try {
+    const invoice = invoiceModel.findByUid(req.params.id, { employeeId: req.auth.employeeId });
+    if (!invoice) return error(res, 'Invoice not found', 404);
     const drawer = requireDrawer(
       req.auth.employeeId,
       'Open cash drawer before starting an exchange'
     );
-    const invoice = invoiceModel.findByUid(req.params.id);
-    if (!invoice) return error(res, 'Invoice not found', 404);
     if (invoice.type === INVOICE_TYPE.RETURN) return error(res, 'Cannot exchange a returned invoice', 400);
     const invoiceId = invoice.id;
 
@@ -89,9 +89,10 @@ export function start(req, res) {
 // Previous exchange items popup
 export function listByInvoice(req, res) {
   try {
-    const invoice = invoiceModel.findByUid(req.params.id);
+    const scope = { employeeId: req.auth.employeeId };
+    const invoice = invoiceModel.findByUid(req.params.id, scope);
     if (!invoice) return error(res, 'Invoice not found', 404);
-    const events = exchangeModel.listByInvoice(invoice.id);
+    const events = exchangeModel.listByInvoice(invoice.id, scope);
     return success(res, { invoiceId: invoice.invoiceUid, events });
   } catch (err) {
     return error(res, err.message || 'Failed to list exchanges', err.statusCode || 500, err.code || null);

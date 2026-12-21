@@ -18,7 +18,7 @@ export function insertEvent(row) {
   ).run(row);
 }
 
-export function listByInvoice(invoiceId) {
+export function listByInvoice(invoiceId, { employeeId }) {
   const db = connectDb();
   return db
     .prepare(
@@ -32,12 +32,12 @@ export function listByInvoice(invoiceId) {
            ee.created_at AS createdAt
     FROM exchange_events ee JOIN invoices i ON i.id = ee.invoice_id
     JOIN invoices requested ON requested.id = ?
-    WHERE i.id = requested.id OR i.original_invoice_id = requested.id
-       OR i.parent_invoice_uid = requested.invoice_uid
+    WHERE i.employee_id = ? AND (i.id = requested.id OR i.original_invoice_id = requested.id
+       OR i.parent_invoice_uid = requested.invoice_uid)
     ORDER BY ee.created_at ASC, ee.id ASC
   `
     )
-    .all(invoiceId)
+    .all(invoiceId, employeeId)
     .map((row) => {
       let given = [];
       let received = [];

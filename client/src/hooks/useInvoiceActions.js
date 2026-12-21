@@ -11,11 +11,10 @@ import {
   selectInvoiceReturning,
   startExchange,
 } from '@/rtk/features/invoices/invoicesSlice'
-import { mapInvoicePrint, normalizeInvoiceUid } from '@/lib/mapInvoice'
+import { normalizeInvoiceUid } from '@/lib/mapInvoice'
 import { selectInvoiceSyncRevision } from '@/rtk/features/sync/syncSlice'
 import { toResultError } from '@/api/result'
 import { usePos } from '@/context/PosContext'
-import { useAuth } from '@/context/AuthContext'
 import i18n from '@/i18n'
 
 export function useInvoice(invoiceId, { skip = false } = {}) {
@@ -45,7 +44,6 @@ export function useInvoice(invoiceId, { skip = false } = {}) {
  */
 export function useInvoiceActions() {
   const dispatch = useAppDispatch()
-  const { user } = useAuth()
   const { setReceiptFromCheckout, setReturnSlip, selectSaleTab } = usePos()
   const returning = useAppSelector(selectInvoiceReturning)
   const exchanging = useAppSelector(selectInvoiceExchanging)
@@ -74,27 +72,14 @@ export function useInvoiceActions() {
         return { success: false, error: i18n.t('invoices.invoiceIdRequired') }
       }
       try {
-        const data = await dispatch(printInvoice(invoiceId)).unwrap()
-        const base =
-          data?.receipt ||
-          mapInvoicePrint(data?.raw || data, {
-            cashierName: user?.name,
-            cashierId: user?.employeeId || user?.userId,
-          })
-        const receipt = {
-          ...base,
-          cashier: user?.name || base.cashier || i18n.t('receipt.cashierFallback'),
-          cashierId:
-            user?.employeeId || user?.id || user?.userId || base.cashierId || '',
-          store: base.store ? { ...base.store } : null,
-        }
+        const { receipt } = await dispatch(printInvoice(invoiceId)).unwrap()
         setReceiptFromCheckout?.(receipt)
         return { success: true, data: receipt }
       } catch (err) {
         return toResultError(err)
       }
     },
-    [dispatch, user, setReceiptFromCheckout],
+    [dispatch, setReceiptFromCheckout],
   )
 
   const processReturn = useCallback(

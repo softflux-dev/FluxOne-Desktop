@@ -55,7 +55,8 @@ export function checkoutExchange(req, res, { drawer, tab }) {
       return error(res, 'Exchange tab is missing original invoice lines', 400);
     }
 
-    const invoice = invoiceModel.findById(tab.exchangeInvoiceId);
+    const scope = { employeeId: req.auth.employeeId };
+    const invoice = invoiceModel.findById(tab.exchangeInvoiceId, scope);
     if (!invoice) return error(res, 'Invoice not found', 404);
     if (invoice.type === INVOICE_TYPE.RETURN) return error(res, 'Cannot exchange a returned invoice', 400);
 
@@ -251,7 +252,7 @@ export function checkoutExchange(req, res, { drawer, tab }) {
         counter,
       });
 
-      const bundle = invoiceModel.getBundle(invoiceId);
+      const bundle = invoiceModel.getBundle(invoiceId, scope);
       return {
         invoice: publicInvoiceDetail(bundle.invoice),
         items: bundle.items.map(publicItem),

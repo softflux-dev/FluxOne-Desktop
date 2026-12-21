@@ -11,12 +11,13 @@ import {
   normalizeInvoiceUid,
 } from '@/lib/mapInvoice'
 import { mapSaleTab } from '@/lib/mapSale'
-import { clearCredentials } from '@/rtk/features/auth/authSlice'
+import { clearCredentials, fetchMe, loginUser, logoutAllDevices, logoutUser, setCredentials } from '@/rtk/features/auth/authSlice'
 import { fetchSaleTabs } from '@/rtk/features/sales/salesSlice'
 import { fetchNotifications } from '@/rtk/features/notifications/notificationsSlice'
 import { invalidateProducts } from '@/rtk/features/catalog/catalogSlice'
 
 const initialState = {
+  sessionId: null,
   list: [],
   latestList: [],
   count: 0,
@@ -26,10 +27,16 @@ const initialState = {
   byId: {},
   detailRequests: {},
   exchangesByInvoiceId: {},
+  exchangeRequests: {},
   listLoading: false,
   returning: false,
   exchanging: false,
   error: null,
+}
+
+function resetForSession(state, action) {
+  const sessionId = action.payload?.session?.id ?? null
+  if (sessionId !== state.sessionId) return { ...initialState, sessionId }
 }
 
 function paramsKey(params = {}) {
@@ -191,6 +198,14 @@ const invoicesSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(clearCredentials, () => ({ ...initialState }))
+      .addCase(loginUser.fulfilled, (_state, action) => ({ ...initialState, sessionId: action.payload?.session?.id ?? null }))
+      .addCase(logoutUser.fulfilled, () => ({ ...initialState }))
+      .addCase(logoutAllDevices.fulfilled, () => ({ ...initialState }))
+      .addCase(setCredentials, resetForSession)
+      .addCase(fetchMe.fulfilled, resetForSession)
+      .addCase(fetchMe.rejected, (state, action) => {
+        if (action.payload?.status === 401) return { ...initialState }
+      })
       .addCase(fetchInvoices.pending, (state, action) => {
         state.listRequestId = action.meta.requestId
         state.listParamsKey = paramsKey(action.meta.arg)
@@ -247,9 +262,19 @@ const invoicesSlice = createSlice({
       .addCase(startExchange.rejected, (state) => {
         state.exchanging = false
       })
+      .addCase(fetchInvoiceExchanges.pending, (state, action) => {
+        const uid = normalizeInvoiceUid(action.meta.arg)
+        if (uid) state.exchangeRequests[uid] = action.meta.requestId
+      })
       .addCase(fetchInvoiceExchanges.fulfilled, (state, action) => {
-        state.exchangesByInvoiceId[action.payload.invoiceId] =
-          action.payload.events
+        const { invoiceId, events } = action.payload
+        if (state.exchangeRequests[invoiceId] !== action.meta.requestId) return
+        state.exchangesByInvoiceId[invoiceId] = events
+        delete state.exchangeRequests[invoiceId]
+      })
+      .addCase(fetchInvoiceExchanges.rejected, (state, action) => {
+        const uid = normalizeInvoiceUid(action.meta.arg)
+        if (state.exchangeRequests[uid] === action.meta.requestId) delete state.exchangeRequests[uid]
       })
   },
 })

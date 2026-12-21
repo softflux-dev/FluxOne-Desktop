@@ -13,16 +13,17 @@ const directory = mkdtempSync(join(tmpdir(), 'fluxone-documents-'));
 process.env.SQLITE_PATH = join(directory, 'test.db');
 const { migrate } = await import('../src/database/migrate.js');
 const { connectDb, closeDb } = await import('../src/config/database.js');
+const { default: config } = await import('../src/config/index.js');
 const invoiceModel = await import('../src/models/invoice.model.js');
 const saleModel = await import('../src/models/sale.model.js');
 const { getById, list, print } = await import('../src/controllers/invoice.controller.js');
 const { create: createReturn } = await import('../src/controllers/return.controller.js');
 const { start: startExchange, listByInvoice } = await import('../src/controllers/exchange.controller.js');
-const { checkout } = await import('../src/controllers/sale.controller.js');
+const { checkout, listTabs, totals } = await import('../src/controllers/sale.controller.js');
 const { applyCatalogSnapshot, applyCloudSales } = await import('../src/modules/sync/syncApply.js');
 const { updateSyncMeta } = await import('../src/models/syncMeta.model.js');
-const { listFailedSummaries, markRejected } = await import('../src/models/syncOutbox.model.js');
-const { pushOutbox } = await import('../src/modules/sync/syncService.js');
+const { findByClientEventId, insertOutboxEvent, listFailedSummaries, markRejected } = await import('../src/models/syncOutbox.model.js');
+const { pushOutbox, runSyncCycle } = await import('../src/modules/sync/syncService.js');
 
 migrate();
 const db = connectDb();
@@ -66,15 +67,16 @@ test('migration preserves internal IDs, existing line references, and translates
   }
 });
 
-const auth = { employeeId: 'employee', sessionId: null };
+const auth = { employeeId: randomUUID(), sessionId: null };
+const otherCashier = { employeeId: randomUUID(), sessionId: null };
 
-function call(handler, id, body = {}) {
+function call(handler, id, body = {}, caller = auth) {
   const res = {
     statusCode: 0,
     status(code) { this.statusCode = code; return this; },
     json(payload) { this.payload = payload; return this; },
   };
-  handler({ params: { id }, auth, body, validatedQuery: body }, res);
+  handler({ params: { id }, auth: caller, body, validatedQuery: body }, res);
   return res;
 }
 
@@ -91,8 +93,8 @@ test('checkout, return and exchange produce independent documents and match retr
   const tenantId = randomUUID();
   applyCatalogSnapshot({ tenant: { id: tenantId }, company: { companyPrefix: 'CCC' } });
   db.exec(`
-    INSERT INTO employees (id, user_id, name, role, password_hash) VALUES ('employee', 'user', 'Cashier', 'cashier', 'test');
-    INSERT INTO cash_drawer_sessions (id, employee_id) VALUES ('drawer', 'employee');
+    INSERT INTO employees (id, user_id, name, role, password_hash) VALUES ('${auth.employeeId}', 'user', 'Cashier', 'cashier', 'test');
+    INSERT INTO cash_drawer_sessions (id, employee_id) VALUES ('drawer', '${auth.employeeId}');
     INSERT INTO categories (id, name) VALUES ('cat', 'Goods');
     INSERT INTO products (id, sku, name, category_id, price, stock) VALUES
       ('A', 'A', 'A', 'cat', 100, 5), ('B', 'B', 'B', 'cat', 0, 5), ('C', 'C', 'C', 'cat', 150, 5);
@@ -232,7 +234,7 @@ test('checkout, return and exchange produce independent documents and match retr
 });
 
 test('sales with identical or pending numbers stay separate and a pending child inherits null', () => {
-  const row = { cashDrawerId: null, employeeId: null, type: 'Sale', paymentStatus: 'Paid',
+  const row = { cashDrawerId: null, employeeId: auth.employeeId, type: 'Sale', paymentStatus: 'Paid',
     itemCount: 0, subtotal: 0, discount: 0, tax: 0, total: 0, tendered: 0, changeDue: 0, netDue: 0 };
   const next = invoiceModel.runTx(() => invoiceModel.insertInvoice(row));
   assert.equal(next.saleNumber, 'CCC-SAL-00102');
@@ -249,12 +251,278 @@ test('sales with identical or pending numbers stay separate and a pending child 
 });
 
 test('history restore also inherits the root number and follows a new root number', () => {
-  const root = { invoiceId: 'RESTORE1', saleId: randomUUID(), documentKind: 'sale', saleNumber: 'CCC-SAL-00301' };
+  const root = { invoiceId: 'RESTORE1', saleId: randomUUID(), documentKind: 'sale',
+    saleNumber: 'CCC-SAL-00301', cashierUserId: auth.employeeId };
   const child = { invoiceId: 'RESTORE2', saleId: randomUUID(), documentKind: 'return',
-    originalInvoiceId: root.invoiceId, saleNumber: 'CCC-SAL-00302' };
+    originalInvoiceId: root.invoiceId, saleNumber: 'CCC-SAL-00302', cashierUserId: auth.employeeId };
   assert.equal(applyCloudSales([child, root]).applied, 2);
   assert.equal(invoiceModel.findByUid(child.invoiceId).saleNumber, root.saleNumber);
   const finalSaleNumber = 'CCC-SAL-00303';
   assert.equal(applyCloudSales([{ ...root, saleNumber: finalSaleNumber }]).applied, 1);
   assert.equal(call(print, child.invoiceId).payload.data.print.saleNumber, finalSaleNumber);
+});
+
+test('a rejected invoice and its children adopt the final Sale ID only when history identity matches', () => {
+  const root = { invoiceId: 'REJECTD1', saleId: randomUUID(), documentKind: 'sale', saleNumber: 'CCC-SAL-00304' };
+  const child = { invoiceId: 'REJECTD2', saleId: randomUUID(), documentKind: 'return',
+    originalInvoiceId: root.invoiceId, saleNumber: root.saleNumber };
+  assert.equal(applyCloudSales([root, child]).applied, 2);
+  const clientEventId = randomUUID();
+  insertOutboxEvent({ clientEventId, eventType: 'sale', deviceId: randomUUID(), payload: root });
+  markRejected(clientEventId, { code: 'TEST_FAILURE', retryable: false });
+  const rejected = findByClientEventId(clientEventId);
+  const finalRoot = { ...root, saleNumber: 'CCC-SAL-00305' };
+
+  assert.equal(applyCloudSales([{ ...finalRoot, invoiceId: 'REJECTD3' }]).skippedInvalid, 1);
+  assert.equal(applyCloudSales([{ ...finalRoot, saleId: randomUUID() }]).skippedInvalid, 1);
+  assert.equal(invoiceModel.findByUid(root.invoiceId).saleNumber, root.saleNumber);
+  assert.equal(applyCloudSales([finalRoot]).skippedPending, 1);
+  assert.equal(invoiceModel.findByUid(root.invoiceId).saleNumber, finalRoot.saleNumber);
+  assert.equal(invoiceModel.findByUid(child.invoiceId).saleNumber, finalRoot.saleNumber);
+  assert.deepEqual(findByClientEventId(clientEventId), rejected);
+  assert.deepEqual(db.pragma('foreign_key_check'), []);
+});
+
+test('cashiers can only discover and act on their own invoice documents', () => {
+  const cloudUserId = randomUUID();
+  const root = { invoiceId: 'OWNROOT1', saleId: randomUUID(), documentKind: 'sale',
+    saleNumber: 'CCC-SAL-00888', cashierUserId: auth.employeeId,
+    items: [{ invoiceItemId: randomUUID(), sku: 'A', name: 'Item', qty: 1, unitPrice: 10 }] };
+  const child = { invoiceId: 'OWNCHLD1', saleId: randomUUID(), documentKind: 'exchange',
+    saleNumber: root.saleNumber, originalInvoiceId: root.invoiceId, cashierUserId: cloudUserId,
+    items: [{ invoiceItemId: randomUUID(), originalItemId: root.items[0].invoiceItemId,
+      sku: 'A', name: 'Item', qty: 1, unitPrice: 10, isReturned: true }] };
+  assert.equal(applyCloudSales([root, child]).applied, 2);
+  assert.equal(invoiceModel.findByUid(child.invoiceId).employeeId, null);
+  const findAs = (caller, q) => call(list, null, { q, employeeId: auth.employeeId }, caller).payload.data;
+  assert.equal(findAs(auth, child.invoiceId).count, 0);
+  assert.equal(call(getById, child.invoiceId).statusCode, 404);
+
+  db.prepare(`INSERT INTO employees (id, user_id, name, role, password_hash)
+    VALUES (?, ?, 'Second cashier', 'cashier', 'test')`).run(otherCashier.employeeId, cloudUserId);
+  assert.equal(applyCloudSales([child]).applied, 1);
+  // A later cloud row must not relabel an invoice with existing local ownership.
+  applyCloudSales([{ ...root, cashierUserId: cloudUserId }]);
+  assert.equal(invoiceModel.findByUid(root.invoiceId).employeeId, auth.employeeId);
+  db.prepare(`INSERT INTO exchange_events (id, invoice_id) VALUES (?, ?)`)
+    .run(randomUUID(), invoiceModel.findByUid(child.invoiceId).id);
+
+  assert.equal(findAs(otherCashier, root.invoiceId).count, 0);
+  assert.equal(findAs(otherCashier, 'OWNRO').count, 0);
+  assert.deepEqual(findAs(otherCashier, root.saleNumber).latestInvoices.map((row) => row.id), [child.invoiceId]);
+  assert.deepEqual(findAs(auth, root.saleNumber).latestInvoices.map((row) => row.id), [root.invoiceId]);
+  for (const handler of [getById, print, createReturn, startExchange, listByInvoice]) {
+    assert.equal(call(handler, root.invoiceId, { itemIds: [root.items[0].invoiceItemId] }, otherCashier).statusCode, 404);
+  }
+  const parent = call(getById, root.invoiceId).payload.data;
+  assert.deepEqual(parent.childInvoices, []);
+  assert.equal(parent.invoice.exchangeCount, 0);
+  assert.equal(parent.items[0].isReturned, true);
+  assert.deepEqual(call(listByInvoice, root.invoiceId).payload.data.events, []);
+
+  const ownedChild = call(getById, child.invoiceId, {}, otherCashier).payload.data;
+  assert.equal(ownedChild.invoice.originalInvoiceId, null);
+  assert.equal(ownedChild.parentInvoice, null);
+  assert.equal(ownedChild.items[0].originalItemId, null);
+  const receipt = call(print, child.invoiceId, {}, otherCashier).payload.data.print;
+  assert.equal(receipt.originalInvoiceId, null);
+  assert.equal(receipt.saleNumber, root.saleNumber);
+  assert.equal(receipt.employeeName, 'Second cashier');
+
+  // An exchange tab saved before ownership enforcement cannot expose or adjust the foreign sale.
+  const drawerId = randomUUID();
+  db.prepare('INSERT INTO cash_drawer_sessions (id, employee_id) VALUES (?, ?)').run(drawerId, otherCashier.employeeId);
+  const tab = saleModel.createExchangeTab({ id: randomUUID(), cashDrawerId: drawerId,
+    employeeId: otherCashier.employeeId, authSessionId: null, exchangeInvoiceId: invoiceModel.findByUid(root.invoiceId).id,
+    exchangedCredit: 10, exchangedFingerprint: 'old', exchangedItemIds: JSON.stringify([root.items[0].invoiceItemId]) });
+  addCartLine(tab.id, 'C', 150);
+  assert.deepEqual(call(listTabs, null, {}, otherCashier).payload.data.tabs, []);
+  assert.equal(call(totals, tab.id, {}, otherCashier).statusCode, 404);
+  assert.equal(call(checkout, tab.id, { tendered: 150 }, otherCashier).statusCode, 404);
+});
+
+test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowledgment without clearing the outbox', async () => {
+  const tenantId = randomUUID();
+  const branchId = randomUUID();
+  const tillA = randomUUID();
+  const tillB = randomUUID();
+  const snapshot = { tenant: { id: tenantId }, company: { companyPrefix: 'CCC' } };
+  const history = [];
+  const acknowledgments = new Map();
+  const pushes = [];
+  const historyQueries = [];
+  let advertiseV2 = true;
+  let loseAcknowledgment = false;
+  const receiver = createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    let data;
+    switch (url.pathname) {
+      case '/api/sync/push': {
+        let body = '';
+        for await (const chunk of req) body += chunk;
+        const request = JSON.parse(body);
+        pushes.push(request);
+        const events = request.events.map(({ clientEventId, payload }) => {
+          if (!acknowledgments.has(clientEventId)) {
+            const parent = history.find((doc) => doc.invoiceId === payload.originalInvoiceId);
+            const saleNumber = parent?.saleNumber ?? `CCC-SAL-00${901 + history.length}`;
+            const ack = { clientEventId, invoiceId: payload.invoiceId, saleId: randomUUID(), saleNumber };
+            acknowledgments.set(clientEventId, ack);
+            history.push({ ...payload, ...ack, cashierUserId: payload.staffUserId, items: payload.lines });
+          }
+          return acknowledgments.get(clientEventId);
+        });
+        data = { accepted: events.map(({ clientEventId }) => clientEventId), events: loseAcknowledgment ? [] : events };
+        break;
+      }
+      case '/api/sync/delta':
+        data = { ...snapshot, capabilities: advertiseV2 ? { invoiceDocumentVersion: 2 } : {} };
+        break;
+      case '/api/branch/staff':
+        data = { items: [] };
+        break;
+      case '/api/sync/sales': {
+        const page = Number(url.searchParams.get('page'));
+        historyQueries.push([url.searchParams.get('branchId'), url.searchParams.get('invoiceContractVersion'), page]);
+        data = { invoiceContractVersion: 2, items: history.slice(page - 1, page),
+          pagination: { total: history.length, pageCount: history.length } };
+        break;
+      }
+      default:
+        res.writeHead(404).end();
+        return;
+    }
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ success: true, data }));
+  });
+  receiver.listen(0, '127.0.0.1');
+  await once(receiver, 'listening');
+
+  const originalPath = config.sqlitePath;
+  const originalFlag = process.env.CLOUD_INVOICE_DOCUMENT_SYNC;
+  const originalOnline = config.isOnline;
+  function openTill(deviceId) {
+    closeDb();
+    config.sqlitePath = join(directory, `${deviceId}.db`);
+    migrate();
+    return connectDb();
+  }
+  function configureTill(deviceId) {
+    updateSyncMeta({ tenantId, branchId, deviceId, accessToken: 'fixture', bootstrapDone: true,
+      syncVersion: new Date().toISOString(), cloudApiUrl: `http://127.0.0.1:${receiver.address().port}` });
+    applyCatalogSnapshot(snapshot);
+    connectDb().prepare(`INSERT OR IGNORE INTO employees (id, user_id, name, role, password_hash)
+      VALUES (?, 'user', 'Cashier', 'cashier', 'test')`).run(auth.employeeId);
+    connectDb().prepare(`INSERT OR IGNORE INTO employees (id, user_id, name, role, password_hash)
+      VALUES (?, 'other-user', 'Second cashier', 'cashier', 'test')`).run(otherCashier.employeeId);
+  }
+  function sell() {
+    const tab = saleModel.createTab({ id: randomUUID(), cashDrawerId: 'drawer', employeeId: auth.employeeId });
+    addCartLine(tab.id, 'A', 100);
+    const result = call(checkout, tab.id, { tendered: 100 });
+    assert.equal(result.statusCode, 201, result.payload.error);
+    return result.payload.data;
+  }
+
+  try {
+    process.env.CLOUD_INVOICE_DOCUMENT_SYNC = 'true';
+    config.isOnline = true;
+    const firstDb = openTill(tillA);
+    configureTill(tillA);
+    firstDb.exec(`
+      INSERT INTO cash_drawer_sessions (id, employee_id) VALUES ('drawer', '${auth.employeeId}');
+      INSERT INTO categories (id, name) VALUES ('cat', 'Goods');
+      INSERT INTO products (id, sku, name, category_id, price, stock) VALUES ('A', 'A', 'A', 'cat', 100, 5);
+    `);
+    const sale = sell();
+    const syncedSale = await runSyncCycle();
+    assert.equal(syncedSale.push.accepted, 1);
+    assert.equal(syncedSale.pull.pulled, true, syncedSale.pull.error);
+    const finalNumber = history[0].saleNumber;
+    assert.notEqual(finalNumber, sale.invoice.saleNumber);
+    const returned = call(createReturn, sale.invoice.id, { itemIds: [sale.items[0].id] });
+    assert.equal(returned.statusCode, 200, returned.payload.error);
+    const childId = returned.payload.data.invoice.id;
+    const syncedReturn = await runSyncCycle();
+    assert.equal(syncedReturn.push.accepted, 1);
+    assert.equal(syncedReturn.pendingOutbox, 0);
+    assert.equal(history[1].saleNumber, finalNumber);
+    assert.equal(history[1].originalInvoiceId, sale.invoice.id);
+
+    function checkHistoryView() {
+      const result = call(list);
+      assert.equal(result.statusCode, 200, result.payload.error);
+      assert.deepEqual(result.payload.data.latestInvoices.map(({ id, saleNumber }) => [id, saleNumber]), [[childId, finalNumber]]);
+      const child = call(getById, childId).payload.data;
+      assert.equal(child.invoice.saleNumber, finalNumber);
+      assert.equal(child.parentInvoice.id, sale.invoice.id);
+      const parent = call(getById, sale.invoice.id).payload.data;
+      assert.equal(parent.invoice.saleNumber, finalNumber);
+      assert.equal(parent.childInvoices[0].id, childId);
+      assert.deepEqual(connectDb().pragma('foreign_key_check'), []);
+    }
+    checkHistoryView();
+
+    openTill(tillB);
+    configureTill(tillB);
+    historyQueries.length = 0;
+    process.env.CLOUD_INVOICE_DOCUMENT_SYNC = 'false';
+    assert.equal((await runSyncCycle()).pull.pulled, true);
+    process.env.CLOUD_INVOICE_DOCUMENT_SYNC = 'true';
+    advertiseV2 = false;
+    assert.equal((await runSyncCycle()).pull.pulled, true);
+    assert.deepEqual(historyQueries, []);
+    assert.deepEqual(call(list).payload.data.latestInvoices, []);
+
+    advertiseV2 = true;
+    const imported = await runSyncCycle();
+    assert.equal(imported.push.reason, 'empty');
+    assert.equal(imported.pull.pulled, true, imported.pull.error);
+    assert.equal(imported.pull.sales.applied, 2);
+    assert.deepEqual(historyQueries, [[branchId, '2', 1], [branchId, '2', 2]]);
+    assert.deepEqual(pushes.map(({ deviceId }) => deviceId), [tillA, tillA]);
+    checkHistoryView();
+    assert.deepEqual(call(list, null, {}, otherCashier).payload.data.latestInvoices, []);
+    assert.equal(call(getById, sale.invoice.id, {}, otherCashier).statusCode, 404);
+
+    const local = openTill(tillA);
+    const unacknowledged = sell().invoice;
+    const stored = invoiceModel.findByUid(unacknowledged.id);
+    local.prepare(`INSERT INTO invoice_taxes (id, invoice_id, name, rate, amount) VALUES (?, ?, 'Test', 5, 5)`)
+      .run(randomUUID(), stored.id);
+    const getInvoice = () => local.prepare('SELECT * FROM invoices WHERE id = ?').get(stored.id);
+    const getLines = () => local.prepare('SELECT * FROM invoice_items WHERE invoice_id = ?').all(stored.id);
+    const getTaxes = () => local.prepare('SELECT * FROM invoice_taxes WHERE invoice_id = ?').all(stored.id);
+    const getEvent = () => local.prepare('SELECT * FROM sync_outbox ORDER BY id DESC LIMIT 1').get();
+    const before = { invoice: getInvoice(), lines: getLines(), taxes: getTaxes(), event: getEvent() };
+
+    loseAcknowledgment = true;
+    const lost = await runSyncCycle();
+    assert.equal(lost.push.accepted, 0);
+    assert.equal(lost.pendingOutbox, 1);
+    assert.equal(lost.pull.pulled, true, lost.pull.error);
+    assert.equal(lost.pull.sales.skippedPending, 1);
+    const recoveredNumber = history[2].saleNumber;
+    assert.notEqual(recoveredNumber, before.invoice.sale_number);
+    assert.deepEqual(getInvoice(), { ...before.invoice, sale_number: recoveredNumber });
+    assert.deepEqual(getLines(), before.lines);
+    assert.deepEqual(getTaxes(), before.taxes);
+    assert.deepEqual(getEvent(), before.event);
+    assert.equal(call(getById, unacknowledged.id).payload.data.invoice.saleNumber, recoveredNumber);
+
+    loseAcknowledgment = false;
+    const replay = await runSyncCycle();
+    assert.equal(replay.push.accepted, 1);
+    assert.equal(replay.pendingOutbox, 0);
+    assert.equal(replay.failedOutbox, 0);
+    assert.equal(getEvent().sync_status, 'accepted');
+    assert.deepEqual(pushes.at(-1), pushes.at(-2));
+  } finally {
+    closeDb();
+    config.sqlitePath = originalPath;
+    config.isOnline = originalOnline;
+    if (originalFlag === undefined) delete process.env.CLOUD_INVOICE_DOCUMENT_SYNC;
+    else process.env.CLOUD_INVOICE_DOCUMENT_SYNC = originalFlag;
+    await new Promise((resolve) => receiver.close(resolve));
+  }
 });

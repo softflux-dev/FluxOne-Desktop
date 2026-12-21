@@ -331,9 +331,9 @@ export async function getDelta(branchId, since) {
   });
 }
 
-// Page of branch sales history (current state per saleNumber).
+// Page of branch sales history. V2 identifies each document by Invoice ID.
 // Does not adjust stock — catalog/inventory comes from bootstrap/delta + push ledger.
-export async function getSalesPage({ branchId, page = 1, limit = 100 } = {}) {
+export async function getSalesPage({ branchId, page = 1, limit = 100, invoiceContractVersion } = {}) {
   const resolvedBranchId = branchId || syncMetaModel.getSyncMeta()?.branchId;
   if (!resolvedBranchId) {
     throw new CloudError('branchId is required for sales pull', {
@@ -348,8 +348,17 @@ export async function getSalesPage({ branchId, page = 1, limit = 100 } = {}) {
       branchId: resolvedBranchId,
       page,
       limit,
+      invoiceContractVersion,
     },
   });
+
+  if (invoiceContractVersion === 2 && data?.invoiceContractVersion !== 2) {
+    throw new CloudError('Cloud did not return invoice document history v2', {
+      type: CLOUD_ERROR_TYPE.SERVER,
+      status: 502,
+      retryable: true,
+    });
+  }
 
   return {
     items: Array.isArray(data?.items) ? data.items : [],

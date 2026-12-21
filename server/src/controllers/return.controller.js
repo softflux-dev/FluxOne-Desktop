@@ -23,12 +23,13 @@ import * as posCounterModel from '../models/posCounter.model.js';
 // Return selected invoice lines (itemIds = invoice_items.id)
 export function create(req, res) {
   try {
+    const scope = { employeeId: req.auth.employeeId };
+    const invoice = invoiceModel.findByUid(req.params.id, scope);
+    if (!invoice) return error(res, 'Invoice not found', 404);
     const drawer = requireDrawer(
       req.auth.employeeId,
       'Open cash drawer before processing a return'
     );
-    const invoice = invoiceModel.findByUid(req.params.id);
-    if (!invoice) return error(res, 'Invoice not found', 404);
     if (invoice.type === INVOICE_TYPE.RETURN) return error(res, 'Invoice has already been returned', 400);
 
     const result = invoiceModel.runTx(() => {
@@ -122,7 +123,7 @@ export function create(req, res) {
         counter,
       });
 
-      const bundle = invoiceModel.getBundle(invoiceId);
+      const bundle = invoiceModel.getBundle(invoiceId, scope);
       const stocks = selected.map((line) => ({
         productId: line.productId,
         sku: line.sku,
