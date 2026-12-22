@@ -155,7 +155,13 @@ function ProductThumb({ src, alt }) {
   )
 }
 
-export default function ItemTable({ products, onOpen, onView, onViewBundle }) {
+export default function ItemTable({
+  products,
+  onOpen,
+  onView,
+  onViewSingle,
+  onViewBundle,
+}) {
   const { t } = useTranslation()
   const dash = t('shared.emDash', { defaultValue: '—' })
 
@@ -168,7 +174,6 @@ export default function ItemTable({ products, onOpen, onView, onViewBundle }) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t('itemsRate.colItemCode')}</TableHead>
             <TableHead>{t('itemsRate.colNameImage')}</TableHead>
             <TableHead>{t('itemsRate.colCategory')}</TableHead>
             <TableHead>{t('itemsRate.colSellingPrice')}</TableHead>
@@ -199,9 +204,6 @@ export default function ItemTable({ products, onOpen, onView, onViewBundle }) {
             return (
               <TableRow key={p.id}>
                 <TableCell>
-                  <strong>{p.displayId || t('shared.productIdUnavailable')}</strong>
-                </TableCell>
-                <TableCell>
                   <div className="flex items-center gap-2.5">
                     <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[9px] leading-tight text-muted-foreground">
                       <ProductThumb
@@ -210,20 +212,20 @@ export default function ItemTable({ products, onOpen, onView, onViewBundle }) {
                         alt={p.name}
                       />
                     </span>
-                    <div className="flex flex-col">
-                      <span className="font-medium">{p.name}</span>
-                      <Badge
-                        className={`mt-1 w-fit border-0 ${typeStyles[productType] || typeStyles.single}`}
-                      >
-                        {t(`itemsRate.productTypes.${productType}`, {
-                          defaultValue: t('itemsRate.productTypes.single'),
-                        })}
-                      </Badge>
-                      {p.variantLabel && (
-                        <span className="text-[10px] text-neutral-500">
-                          {p.variantLabel}
-                        </span>
-                      )}
+                    <div className="flex min-w-0 flex-col">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{p.name}</span>
+                        <Badge
+                          className={`w-fit shrink-0 border-0 ${typeStyles[productType] || typeStyles.single}`}
+                        >
+                          {t(`itemsRate.productTypes.${productType}`, {
+                            defaultValue: t('itemsRate.productTypes.single'),
+                          })}
+                        </Badge>
+                      </div>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {p.displayId || t('shared.productIdUnavailable')}
+                      </span>
                     </div>
                   </div>
                 </TableCell>
@@ -277,56 +279,60 @@ export default function ItemTable({ products, onOpen, onView, onViewBundle }) {
 
                 <TableCell>
                   <div className="flex items-center gap-1">
-                    {isVariantParent ? (
-                      onView && (
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="outline"
-                          className="cursor-pointer"
-                          title={t('itemsRate.viewVariantsTitle', { name: p.name })}
-                          aria-label={t('itemsRate.viewVariantsTitle', {
-                            name: p.name,
-                          })}
-                          onClick={() => onView(p)}
-                        >
-                          <Eye className="size-4" />
-                        </Button>
-                      )
-                    ) : (
-                      <>
-                        {isBundle && onViewBundle && (
-                          <Button
-                            type="button"
-                            size="icon-sm"
-                            variant="outline"
-                            className="cursor-pointer"
-                            title={t('itemsRate.viewBundleTitle', {
-                              name: p.name,
-                              defaultValue: `View bundle components for ${p.name}`,
-                            })}
-                            aria-label={t('itemsRate.viewBundleTitle', {
-                              name: p.name,
-                              defaultValue: `View bundle components for ${p.name}`,
-                            })}
-                            onClick={() => onViewBundle(p)}
-                          >
-                            <Eye className="size-4" />
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          size="icon-sm"
-                          variant="outline"
-                          className="cursor-pointer border-primary text-primary hover:bg-[var(--brand-soft)]"
-                          title={t('itemsRate.editTitle', { name: p.name })}
-                          aria-label={t('itemsRate.editAria', { name: p.name })}
-                          onClick={() => onOpen(p)}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                      </>
-                    )}
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="outline"
+                      className="cursor-pointer"
+                      title={
+                        isVariantParent
+                          ? t('itemsRate.viewVariantsTitle', { name: p.name })
+                          : isBundle
+                            ? t('itemsRate.viewBundleTitle', {
+                                name: p.name,
+                                defaultValue: `View bundle components for ${p.name}`,
+                              })
+                            : t('itemsRate.viewSingleTitle', { name: p.name })
+                      }
+                      aria-label={
+                        isVariantParent
+                          ? t('itemsRate.viewVariantsTitle', { name: p.name })
+                          : isBundle
+                            ? t('itemsRate.viewBundleTitle', {
+                                name: p.name,
+                                defaultValue: `View bundle components for ${p.name}`,
+                              })
+                            : t('itemsRate.viewSingleTitle', { name: p.name })
+                      }
+                      onClick={() => {
+                        if (isVariantParent) onView?.(p)
+                        else if (isBundle) onViewBundle?.(p)
+                        else onViewSingle?.(p)
+                      }}
+                    >
+                      <Eye className="size-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="outline"
+                      className="cursor-pointer border-primary text-primary hover:bg-[var(--brand-soft)]"
+                      title={
+                        isVariantParent
+                          ? t('itemsRate.editVariantsTitle', { name: p.name })
+                          : t('itemsRate.editTitle', { name: p.name })
+                      }
+                      aria-label={
+                        isVariantParent
+                          ? t('itemsRate.editVariantsTitle', { name: p.name })
+                          : t('itemsRate.editAria', { name: p.name })
+                      }
+                      onClick={() =>
+                        isVariantParent ? onView?.(p) : onOpen?.(p)
+                      }
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
                   </div>
                 </TableCell>
               </TableRow>
