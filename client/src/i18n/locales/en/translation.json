@@ -586,6 +586,11 @@
     "invoiceDetails": "Invoice Details"
   },
   "activityLogs": {
+    "roles": {
+      "admin": "Admin",
+      "cashier": "Cashier",
+      "supervisor": "Supervisor"
+    },
     "title": "Activity Logs",
     "subtitle": "Cashier actions — login, logout, sales, returns, exchanges, cashier change",
     "statsLogins": "Logins",

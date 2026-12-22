@@ -8,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import EmptyState from '@/components/shared/EmptyState'
 import ActionPill from '@/components/feature/admin/ActionPill'
 
@@ -38,8 +39,22 @@ export default function LogTable({ logs, emptyMessage }) {
                 {format(row.at, 'd MMM yyyy, h:mm a')}
               </TableCell>
               <TableCell>
-                <p className="font-semibold text-foreground">{row.actorName}</p>
-                <p className="text-xs text-muted-foreground">{row.actorId}</p>
+                <div className="flex items-center gap-2.5">
+                  <Avatar className="size-8">
+                    {row.actorPictureUrl && <AvatarImage src={row.actorPictureUrl} alt="" />}
+                    <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
+                      {row.actorInitials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-semibold text-foreground">{row.actorName}</p>
+                    {row.actorRole && (
+                      <p className="text-xs text-muted-foreground">
+                        {t(`activityLogs.roles.${row.actorRole}`, { defaultValue: row.actorRole })}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </TableCell>
               <TableCell>
                 <ActionPill action={row.action} />

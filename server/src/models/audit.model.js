@@ -29,7 +29,7 @@ export function listLogs({ date, from, to } = {}) {
              a.entity_type AS entityType, a.entity_id AS entityId, a.details,
              NULLIF(TRIM(p.display_id), '') AS productDisplayId,
              a.employee_id AS actorId, e.user_id AS actorUserId,
-             e.name AS actorName, e.role AS actorRole
+             e.name AS actorName, e.role AS actorRole, e.picture_url AS actorPictureUrl
       FROM activity_logs a
       LEFT JOIN employees e ON e.id = a.employee_id
       LEFT JOIN products p ON a.entity_type = 'product' AND p.id = a.entity_id

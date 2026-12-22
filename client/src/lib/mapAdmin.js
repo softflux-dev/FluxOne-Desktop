@@ -49,6 +49,8 @@ export function mapAdminLog(row) {
     actorEmployeeId: row.actorId || '',
     actorName: row.actorName || '—',
     actorRole: row.actorRole || '',
+    actorPictureUrl: row.actorPictureUrl?.trim() || null,
+    actorInitials: initialsFromName(row.actorName),
     action: row.action || '',
     reference: row.entityType === 'product'
       ? row.productDisplayId || i18n.t('shared.productIdUnavailable')
