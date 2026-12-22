@@ -53,6 +53,7 @@ export default function LogTable({ logs, emptyMessage }) {
                         {t(`activityLogs.roles.${row.actorRole}`, { defaultValue: row.actorRole })}
                       </p>
                     )}
+                    {row.actorId && <p className="text-xs text-muted-foreground">{row.actorId}</p>}
                   </div>
                 </div>
               </TableCell>
