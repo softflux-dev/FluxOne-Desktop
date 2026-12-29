@@ -97,7 +97,7 @@ The backend code cites decision numbers (D22, D34, R10 and so on). Those numbers
 | A3 | Activate | The tier returns to the plan dropdowns. | Built |
 | A4 | No company can ever be on an inactive tier. Assignment, scheduling and edits to an inactive standard tier are refused. | Built |
 | A5 | Delete | Allowed only if no company has ever used the tier: no subscription (current, ended or scheduled) refers to it. A tier with any history cannot be deleted. Tiers never assigned can be deleted. | Built |
-| A6 | Every activate, deactivate, delete and default change is written to the audit log, with who and when. | Pending (default and status changes already logged) |
+| A6 | Every activate, deactivate, delete and default change is written to the audit log, with who and when. | Built |
 | A7 | All these rules are checked on the server. The UI only shows them. If a company moves onto the tier while the dialog is open, the server refuses and asks the user to refresh. | Built |
 
 **Open points (to confirm):**
