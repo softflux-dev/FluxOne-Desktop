@@ -149,6 +149,7 @@ export function mapCheckoutReceipt(data, { cashierName, cashierId } = {}) {
       productDisplayId: i.productDisplayId ?? null,
       qty: Number(i.qty) || 0,
       unitPrice: Number(i.unitPrice) || 0,
+      lineTotal: i.lineTotal == null ? null : Number(i.lineTotal),
       returned: Boolean(i.isReturned || i.returned),
     })),
     actual:

@@ -29,16 +29,24 @@ export function lineFromProduct(p, qty = 1) {
 export function cartTotals(items) {
   const active = (items || []).filter((i) => !i.returned && i.qty > 0)
   const actual = active.reduce((s, i) => s + i.actualPrice * i.qty, 0)
-  const discount = active.reduce((s, i) => s + (i.discountAmt || 0) * i.qty, 0)
-  const after = actual - discount
-  const tax1 = active.reduce((s, i) => s + i.unitPrice * i.qty * (i.tax1Rate || 0), 0)
-  const tax2 = active.reduce((s, i) => s + i.unitPrice * i.qty * (i.tax2Rate || 0), 0)
-  const tax = tax1 + tax2
-  // Same as cloud Final price: each unit rounded to whole currency, then × qty
-  const total = active.reduce((s, i) => {
-    const pct = i.actualPrice > 0 ? ((i.discountAmt || 0) / i.actualPrice) * 100 : 0
-    return s + priceBreakdown(i.actualPrice, pct, ((i.tax1Rate || 0) + (i.tax2Rate || 0)) * 100).final * i.qty
-  }, 0)
+  let afterCents = 0
+  let taxCents = 0
+  let tax1Cents = 0
+  for (const item of active) {
+    const pct = item.actualPrice > 0 ? ((item.discountAmt || 0) / item.actualPrice) * 100 : 0
+    const rate1 = (item.tax1Rate || 0) * 100
+    const rate2 = (item.tax2Rate || 0) * 100
+    const { discounted, taxAmount } = priceBreakdown(item.actualPrice, pct, rate1 + rate2)
+    afterCents += Math.round(discounted * 100) * item.qty
+    taxCents += Math.round(taxAmount * 100) * item.qty
+    tax1Cents += Math.round(priceBreakdown(item.actualPrice, pct, rate1).taxAmount * 100) * item.qty
+  }
+  const after = afterCents / 100
+  const discount = (Math.round(actual * 100) - afterCents) / 100
+  const tax1 = tax1Cents / 100
+  const tax2 = (taxCents - tax1Cents) / 100
+  const tax = taxCents / 100
+  const total = Math.floor((afterCents + taxCents + 50) / 100)
   return {
     actual,
     discount,

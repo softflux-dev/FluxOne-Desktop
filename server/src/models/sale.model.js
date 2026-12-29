@@ -217,7 +217,7 @@ export function listItems(tabId) {
     FROM sale_tab_items i
     LEFT JOIN products p ON p.id = i.product_id
     WHERE i.tab_id = ?
-    ORDER BY i.created_at ASC
+    ORDER BY i.created_at ASC, i.rowid ASC
   `
     )
     .all(tabId);
@@ -297,14 +297,14 @@ export function getProductTaxes(productId) {
   return catalogGetProductTaxes(productId);
 }
 
-const r2 = (n) => Math.round(n * 100) / 100;
+const toCents = (amount) => Math.round(amount * 100);
 
-// Bill math = cloud pricing rule (priceMath.js): per-UNIT Final rounded to whole currency, then × qty.
+// Keep the catalog discount and tax breakdown, then round the combined bill once.
 // line.discount is a per-unit amount; its percent is recovered exactly (percents have ≤ 2 decimals).
 export function computeTotals(items) {
   let actual = 0;
-  let afterDiscount = 0;
-  let billTotal = 0;
+  let afterDiscountCents = 0;
+  let taxTotalCents = 0;
   const taxMap = new Map();
   const taxCache = new Map();
   const lineDetails = [];
@@ -324,35 +324,55 @@ export function computeTotals(items) {
     const b = priceBreakdown(unit, pct, totalRate);
 
     // Split the combined unit tax across rules (2 decimals each; last rule takes the remainder)
-    let left = b.taxAmount;
+    const unitTaxCents = toCents(b.taxAmount);
+    let remainingTaxCents = unitTaxCents;
     taxes.forEach((tax, i) => {
-      const share =
-        i === taxes.length - 1 ? left : priceBreakdown(unit, pct, Number(tax.rate)).taxAmount;
-      left = r2(left - share);
-      const prev = taxMap.get(tax.id) || { id: tax.id, name: tax.name, rate: tax.rate, amount: 0 };
-      prev.amount = r2(prev.amount + share * qty);
+      const shareCents = i === taxes.length - 1
+        ? remainingTaxCents
+        : toCents(priceBreakdown(unit, pct, Number(tax.rate)).taxAmount);
+      remainingTaxCents -= shareCents;
+      const prev = taxMap.get(tax.id) || { id: tax.id, name: tax.name, rate: tax.rate, amountCents: 0 };
+      prev.amountCents += shareCents * qty;
       taxMap.set(tax.id, prev);
     });
 
-    const lineNet = r2(b.discounted * qty);
-    const lineTax = r2(b.taxAmount * qty);
-    const lineTotal = b.final * qty; // what the customer pays — refunds must return exactly this
+    const lineNetCents = toCents(b.discounted) * qty;
+    const lineTaxCents = unitTaxCents * qty;
     actual += unit * qty;
-    afterDiscount += lineNet;
-    billTotal += lineTotal;
-    lineDetails.push({ ...line, qty, lineNet, lineTax, lineTotal });
+    afterDiscountCents += lineNetCents;
+    taxTotalCents += lineTaxCents;
+    lineDetails.push({ ...line, qty, lineNet: lineNetCents / 100, lineTax: lineTaxCents / 100 });
   }
 
-  const taxes = [...taxMap.values()];
-  const taxTotal = r2(taxes.reduce((sum, t) => sum + t.amount, 0));
+  const subtotalCents = afterDiscountCents + taxTotalCents;
+  const total = Math.floor((subtotalCents + 50) / 100);
+  const payableCents = total * 100;
+
+  // Allocate the payable amount proportionally in cents. Differences of
+  // cumulative shares telescope to the exact payment, even for partial returns.
+  let subtotal = 0n;
+  let allocated = 0n;
+  const base = BigInt(subtotalCents);
+  const payable = BigInt(payableCents);
+  for (const line of lineDetails) {
+    subtotal += BigInt(toCents(line.lineNet) + toCents(line.lineTax));
+    const cumulative = base === 0n ? 0n : (subtotal * payable * 2n + base) / (base * 2n);
+    line.lineTotal = Number(cumulative - allocated) / 100;
+    allocated = cumulative;
+  }
+
+  const taxes = [...taxMap.values()].map(({ amountCents, ...tax }) => ({
+    ...tax, amount: amountCents / 100,
+  }));
+  const actualCents = toCents(actual);
   return {
-    actual: r2(actual),
-    afterDiscount: r2(afterDiscount),
+    actual: actualCents / 100,
+    afterDiscount: afterDiscountCents / 100,
     taxes,
-    taxTotal,
-    total: billTotal,
-    rounding: r2(billTotal - afterDiscount - taxTotal),
-    discountTotal: r2(actual - afterDiscount),
+    taxTotal: taxTotalCents / 100,
+    total,
+    rounding: (payableCents - subtotalCents) / 100,
+    discountTotal: (actualCents - afterDiscountCents) / 100,
     lineDetails,
   };
 }

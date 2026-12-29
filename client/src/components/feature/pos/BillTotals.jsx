@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useCheckout } from '@/hooks/useCheckout'
 import { useSaleTabs } from '@/hooks/useSaleTabs'
-import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
+import { formatMoney, formatMoneyExact, formatRecordedMoney } from '@/lib/formatCurrency'
 
 /** .totals-grid — shrink-0 under cart list (never overlaps) */
 export default function BillTotals() {
@@ -9,8 +9,7 @@ export default function BillTotals() {
   const { activeTab } = useSaleTabs()
   const { totals, exchangeCredit, payTotal, isExchange } = useCheckout()
   const exchange = isExchange || Boolean(activeTab?.exchangeMode)
-  const netDue = roundNet(payTotal)
-  const refundDue = exchange && netDue < 0
+  const refundDue = exchange && payTotal < 0
 
   const rows = [
     { label: t('bill.actualPrice'), value: totals.actual },
@@ -26,7 +25,7 @@ return (
        {exchange ? (
         <>
           <TotalRow label={t('bill.replacementTotal')} value={formatMoney(totals.total)} />
-          <TotalRow label={t('bill.exchangeCredit')} value={formatMoney(exchangeCredit)} />
+          <TotalRow label={t('bill.exchangeCredit')} value={formatRecordedMoney(exchangeCredit)} />
         </>
       ) : null}
       <div className="flex items-center justify-between gap-3 pt-2">
@@ -38,7 +37,7 @@ return (
             : t('bill.total')}
         </span>
         <strong className="font-bold text-primary">
-          {formatMoney(exchange ? Math.abs(netDue) : totals.total)}
+          {exchange ? formatRecordedMoney(Math.abs(payTotal)) : formatMoney(totals.total)}
         </strong>
       </div>
     </div>
@@ -53,8 +52,4 @@ function TotalRow({ label, value }) {
       <span>{value}</span>
     </div>
   )
-}
-
-function roundNet(n) {
-  return Math.round((Number(n) || 0) * 100) / 100
 }

@@ -52,6 +52,12 @@ export function formatMoney(n) {
   return `${currencyPrefix()}${value.toLocaleString(groupingLocale())}`
 }
 
+/** Show the recorded amount, including fractional allocations when present. */
+export function formatRecordedMoney(n) {
+  const amount = roundMoney(n)
+  return Number.isInteger(amount) ? formatMoney(amount) : formatMoneyExact(amount)
+}
+
 /** Exact-amount / tender field value — integer string, never "126.5". */
 export function formatMoneyInput(n) {
   return String(roundMoneyInt(n))

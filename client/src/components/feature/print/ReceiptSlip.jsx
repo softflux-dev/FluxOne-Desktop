@@ -2,7 +2,7 @@ import { format } from 'date-fns'
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { STORE_PROFILE } from '@/config/products'
-import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
+import { formatMoneyExact, formatRecordedMoney } from '@/lib/formatCurrency'
 import { useSlipLogo } from '@/lib/slipLogo'
 import { InvoiceBarcode } from '@/components/feature/invoices/InvoiceIdentifiers'
 import {
@@ -239,7 +239,7 @@ export default function ReceiptSlip({ invoice, store }) {
               </td>
               <td className="py-1 text-center tabular-nums">{item.qty}</td>
               <td className="py-1 text-end tabular-nums">
-                {formatMoney(lineAmount(item))}
+                {formatRecordedMoney(lineAmount(item))}
               </td>
             </tr>
           ))}
@@ -273,7 +273,7 @@ export default function ReceiptSlip({ invoice, store }) {
             label={t('receipt.labelTax2')}
             value={formatMoneyExact(displayTax2)}
           />
-          {/* Final is rounded to whole currency per unit; show the difference so the slip adds up */}
+          {/* Show the rounding adjustment so the slip reconciles with the recorded total */}
           {Math.abs(slipRounding) >= 0.005 && Math.abs(slipRounding) < 1 ? (
             <SlipRow
               label={t('receipt.labelRounding')}
@@ -291,7 +291,7 @@ export default function ReceiptSlip({ invoice, store }) {
           <tr>
             <td className="px-2 py-1.5 text-start">{t('receipt.labelTotal')}</td>
             <td className="px-2 py-1.5 text-end tabular-nums">
-              {formatMoney(displayTotal)}
+              {formatRecordedMoney(displayTotal)}
             </td>
           </tr>
         </tbody>
@@ -309,13 +309,13 @@ export default function ReceiptSlip({ invoice, store }) {
               <SlipRow
                 key={`${p.method}-${idx}`}
                 label={translateMethod(p.method, t)}
-                value={formatMoney(p.amount)}
+                value={formatRecordedMoney(p.amount)}
               />
             ))}
             {!isReturn && invoice.change ? (
               <SlipRow
                 label={t('receipt.changeLabel')}
-                value={formatMoney(invoice.change)}
+                value={formatRecordedMoney(invoice.change)}
               />
             ) : null}
           </tbody>

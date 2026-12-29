@@ -436,6 +436,58 @@ test('cashiers can find, reprint, return and exchange any invoice in their branc
   assert.equal(call(getById, restored.invoiceId, {}, outsider).statusCode, 404);
 });
 
+test('partial return and exchange credits use the rounded payment allocation', () => {
+  const cashier = { employeeId: randomUUID(), sessionId: null };
+  const drawerId = randomUUID();
+  db.prepare(`INSERT INTO employees (id, user_id, name, role, password_hash, branch_id)
+    VALUES (?, 'rounding-test', 'Rounding test', 'cashier', 'stub', ?)`).run(cashier.employeeId, fixtureBranchId);
+  db.prepare('INSERT INTO cash_drawer_sessions (id, employee_id) VALUES (?, ?)').run(drawerId, cashier.employeeId);
+  db.exec(`
+    INSERT INTO products (id, sku, name, category_id, price, stock) VALUES
+      ('ROUND-A', 'ROUND-A', 'Single', 'cat', 10.21, 5),
+      ('ROUND-B', 'ROUND-B', 'Variant child', 'cat', 20.49, 5),
+      ('ROUND-C', 'ROUND-C', 'Replacement', 'cat', 25.25, 5);
+    UPDATE products SET product_type = 'bundle' WHERE id = 'ROUND-C';
+  `);
+  const tab = saleModel.createTab({ id: randomUUID(), cashDrawerId: drawerId, employeeId: cashier.employeeId });
+  addCartLine(tab.id, 'ROUND-A', 10.21);
+  addCartLine(tab.id, 'ROUND-B', 20.49);
+  const before = call(totals, tab.id, {}, cashier);
+  assert.equal(before.statusCode, 200, before.payload.error);
+  assert.equal(before.payload.data.total, 31);
+  assert.equal(call(checkout, tab.id, { tendered: 30.99 }, cashier).statusCode, 400);
+  const sale = call(checkout, tab.id, { tendered: 31 }, cashier);
+  assert.equal(sale.statusCode, 201, sale.payload.error);
+  const { invoice, items } = sale.payload.data;
+  assert.equal(invoice.total, 31);
+  const [first, second] = ['ROUND-A', 'ROUND-B'].map(id => items.find(item => item.productId === id));
+  assert.equal(Math.round(first.lineTotal * 100) + Math.round(second.lineTotal * 100), 3100);
+  const reprint = call(print, invoice.id, {}, cashier).payload.data.print;
+  assert.equal(reprint.total, 31);
+  assert.deepEqual(reprint.items.map(item => item.lineTotal), items.map(item => item.lineTotal));
+
+  const returned = call(createReturn, invoice.id, { itemIds: [first.id] }, cashier);
+  assert.equal(returned.statusCode, 200, returned.payload.error);
+  assert.equal(returned.payload.data.refundAmount, first.lineTotal);
+  assert.equal(call(createReturn, invoice.id, { itemIds: [first.id] }, cashier).statusCode, 400);
+
+  const draft = call(startExchange, invoice.id, { itemIds: [second.id] }, cashier);
+  assert.equal(draft.statusCode, 201, draft.payload.error);
+  const exchangeTabId = draft.payload.data.tab.id;
+  addCartLine(exchangeTabId, 'ROUND-C', 25.25);
+  const quote = call(totals, exchangeTabId, {}, cashier).payload.data;
+  assert.equal(quote.total, 25);
+  assert.equal(quote.exchangedCredit, second.lineTotal);
+  assert.equal(quote.netDue, (2500 - Math.round(second.lineTotal * 100)) / 100);
+  const exchange = call(checkout, exchangeTabId, { tendered: quote.netDue }, cashier);
+  assert.equal(exchange.statusCode, 201, exchange.payload.error);
+  assert.equal(exchange.payload.data.netDue, quote.netDue);
+  assert.equal(exchange.payload.data.changeDue, 0);
+  assert.equal(exchange.payload.data.exchangedCredit, second.lineTotal);
+  assert.equal(Math.round((returned.payload.data.refundAmount + exchange.payload.data.exchangedCredit) * 100), 3100);
+  assert.equal(call(print, invoice.id, {}, cashier).payload.data.print.total, 31);
+});
+
 test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowledgment without clearing the outbox', async () => {
   const tenantId = randomUUID();
   const branchId = randomUUID();

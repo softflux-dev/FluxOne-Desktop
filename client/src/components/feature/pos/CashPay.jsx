@@ -7,10 +7,9 @@ import { useCart } from '@/hooks/useCart'
 import { useSaleTabs } from '@/hooks/useSaleTabs'
 import { useMinPending } from '@/hooks/useMinPending'
 import {
-  ceilMoneyInt,
-  formatMoney,
-  formatMoneyInput,
+  formatRecordedMoney,
   parseMoneyInput,
+  roundMoney,
   roundMoneyInt,
 } from '@/lib/formatCurrency'
 import { Button } from '@/components/ui/button'
@@ -50,13 +49,13 @@ function sanitizeTenderInput(raw, cap = MAX_PAYMENT) {
 
 /**
  * .pos-right — Pay with cash (flex: 0 0 auto under totals).
- * Tender / Exact / change use whole rupees (no paisa leftovers).
+ * Sale totals are whole rupees. Exchanges can carry exact fractional credits.
  */
 export default function CashPay() {
   const { t } = useTranslation()
   const { activeTab, activeTabId } = useSaleTabs()
   const { cart } = useCart()
-  const { totals, payTotal, isExchange, checkout, isCheckingOut } = useCheckout()
+  const { payTotal, isExchange, checkout, isCheckingOut } = useCheckout()
   const source = useAppSelector(selectInvoiceById(activeTab?.exchangeMode?.invoiceUid))
   const { pending: minBusy, run } = useMinPending(500)
   const [tendered, setTendered] = useState('')
@@ -69,37 +68,30 @@ export default function CashPay() {
   }
 
   const exchange = Boolean(isExchange || activeTab?.exchangeMode)
-  // Ceil when collecting; round refunds — whole rupees only at the till
-  const netDueInt = exchange
-    ? payTotal > 0
-      ? ceilMoneyInt(payTotal)
-      : roundMoneyInt(payTotal)
-    : ceilMoneyInt(totals.total)
-  const customerPays = netDueInt > 0
-  const storeRefunds = exchange && netDueInt < 0
-  const dueCollect = customerPays ? netDueInt : 0
-  const refundAmount = storeRefunds ? Math.abs(netDueInt) : 0
+  const customerPays = payTotal > 0
+  const storeRefunds = exchange && payTotal < 0
+  const dueCollect = customerPays ? payTotal : 0
+  const refundAmount = storeRefunds ? Math.abs(payTotal) : 0
 
   // If a bill is itself above the max, still allow paying that bill exactly.
   const tenderCap = Math.max(MAX_PAYMENT, dueCollect)
 
   const tenderedNum = parseMoneyInput(tendered)
-  const tenderedInt = Number.isNaN(tenderedNum)
+  const cashTendered = Number.isNaN(tenderedNum)
     ? NaN
-    : Math.min(roundMoneyInt(tenderedNum), tenderCap)
+    : Math.min(exchange ? roundMoney(tenderedNum) : roundMoneyInt(tenderedNum), tenderCap)
   const change = customerPays
-    ? Math.max(0, (Number.isNaN(tenderedInt) ? 0 : tenderedInt) - dueCollect)
+    ? Math.max(0, roundMoney((Number.isNaN(cashTendered) ? 0 : cashTendered) - dueCollect))
     : refundAmount
   const lineCount = cart.filter((l) => !l.returned && l.qty > 0).length
   const busy = isCheckingOut || minBusy
   const tenderOk =
-    !customerPays || (!Number.isNaN(tenderedInt) && tenderedInt >= dueCollect)
+    !customerPays || (!Number.isNaN(cashTendered) && cashTendered >= dueCollect)
   const exchangeBlocked = exchange && !activeTab?.exchangeMode?.exchangedItemIds?.length
   const canComplete = lineCount > 0 && tenderOk && !busy && !exchangeBlocked
 
   const fillExact = () => {
-    // Round before filling tender so Exact amount matches displayed total
-    setTendered(dueCollect > 0 ? formatMoneyInput(dueCollect) : '')
+    setTendered(dueCollect > 0 ? String(dueCollect) : '')
   }
 
   const handleTenderChange = (e) => {
@@ -116,7 +108,7 @@ export default function CashPay() {
       return
     }
     if (!tenderOk) {
-      toast.error(t('cashPay.enterAtLeast', { amount: formatMoney(dueCollect) }))
+      toast.error(t('cashPay.enterAtLeast', { amount: formatRecordedMoney(dueCollect) }))
       return
     }
 
@@ -124,9 +116,9 @@ export default function CashPay() {
     await run(async () => {
       const result = await checkout({
         tendered: customerPays
-          ? Number.isNaN(tenderedInt)
+          ? Number.isNaN(cashTendered)
             ? 0
-            : tenderedInt
+            : cashTendered
           : 0,
       })
       if (!result.success) {
@@ -154,13 +146,13 @@ export default function CashPay() {
           {exchange
             ? storeRefunds
               ? t('cashPay.refundDue')
-              : netDueInt === 0
+              : payTotal === 0
                 ? t('cashPay.evenExchange')
                 : t('cashPay.netToCollect')
             : t('cashPay.totalPrice')}
         </h3>
         <span className="min-w-0 truncate">
-          {formatMoney(storeRefunds ? refundAmount : exchange ? dueCollect : netDueInt)}
+          {formatRecordedMoney(storeRefunds ? refundAmount : dueCollect)}
         </span>
       </div>
 
@@ -190,7 +182,7 @@ export default function CashPay() {
             className="h-[30px] rounded-[8px] border-[0.5px] border-[#d9d9d9] bg-white px-3 text-[12px] text-foreground placeholder:text-muted-foreground md:text-[12px] dark:border-border dark:bg-input/30"
             placeholder={
               dueCollect > 0
-                ? formatMoneyInput(dueCollect)
+                ? String(dueCollect)
                 : t('cashPay.tenderPlaceholderExample')
             }
           />
@@ -207,7 +199,7 @@ export default function CashPay() {
             ? t('cashPay.refundToCustomer')
             : t('cashPay.paymentToReturn')}
         </span>
-        <span className="min-w-0 truncate">{formatMoney(change)}</span>
+        <span className="min-w-0 truncate">{formatRecordedMoney(change)}</span>
       </div>
 
       <Button

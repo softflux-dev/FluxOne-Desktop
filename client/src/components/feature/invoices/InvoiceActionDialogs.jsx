@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
-import { formatMoney } from '@/lib/formatCurrency'
+import { formatRecordedMoney } from '@/lib/formatCurrency'
 import { usePos } from '@/context/PosContext'
 import { useInvoice, useInvoiceActions } from '@/hooks/useInvoiceActions'
 import { PATHS } from '@/router/paths'
@@ -46,7 +46,7 @@ function ItemChecklist({ items, selected, onToggle, t }) {
                 {t('invoiceDialogs.itemMeta', {
                   sku: it.productDisplayId || t('shared.productIdUnavailable'),
                   qty: it.qty,
-                  amount: formatMoney(it.unitPrice * it.qty),
+                  amount: formatRecordedMoney(it.lineTotal ?? it.unitPrice * it.qty),
                 })}
               </span>
             </span>
@@ -258,7 +258,7 @@ export default function InvoiceActionDialogs({
                   <p className="text-xs text-muted-foreground">
                     {format(h.at, 'd MMM yyyy, h:mm a')} ·{' '}
                     {t('invoiceDialogs.netLabel', {
-                      amount: formatMoney(h.net || 0),
+                      amount: formatRecordedMoney(h.net || 0),
                     })}
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -384,7 +384,7 @@ export function ReturnSlipDialog() {
             </table>
             <p className="text-black">
               {t('returnSlip.refund')}{' '}
-              {formatMoney(
+              {formatRecordedMoney(
                 returnSlip.refundAmount ?? returnSlip.invoice.cashRefunded ?? 0,
               )}
             </p>

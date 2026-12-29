@@ -5,7 +5,7 @@ import { usePos } from '@/context/PosContext'
 import { useSaleTabs } from '@/hooks/useSaleTabs'
 import { useInvoice, useInvoiceActions } from '@/hooks/useInvoiceActions'
 import { useCheckout } from '@/hooks/useCheckout'
-import { formatMoney } from '@/lib/formatCurrency'
+import { formatRecordedMoney } from '@/lib/formatCurrency'
 import { Button } from '@/components/ui/button'
 import { InvoiceIdentifiers } from '@/components/feature/invoices/InvoiceIdentifiers'
 
@@ -80,7 +80,7 @@ export default function ExchangeBanner() {
             <span className="mx-2 text-amber-700/80 dark:text-amber-200/70">·</span>
             <span className="text-foreground dark:text-amber-100/90">
               {t('exchangeBanner.invoiceCredit', {
-                credit: formatMoney(exchangeCredit),
+                credit: formatRecordedMoney(exchangeCredit),
               })}
             </span>
           </div>
@@ -99,7 +99,7 @@ export default function ExchangeBanner() {
                     {t('exchangeBanner.givenLineMeta', {
                       sku: line.productDisplayId || t('shared.productIdUnavailable'),
                       qty: line.qty,
-                      amount: formatMoney(
+                      amount: formatRecordedMoney(
                         line.lineTotal ?? line.unitPrice * line.qty,
                       ),
                     })}
