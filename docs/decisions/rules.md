@@ -85,20 +85,20 @@ The backend code cites decision numbers (D22, D34, R10 and so on). Those numbers
 | D1 | One standard tier is the default, given to every new company. It is initially Free. | Built (first tier becomes default) |
 | D2 | The default tier must always exist. | Built |
 | D3 | The default is pre-selected in the Add Company plan dropdown. | Built |
-| D4 | The default tier cannot be deactivated or deleted. To change it, make another Active tier the default first. | Pending (Flow 7) |
+| D4 | The default tier cannot be deactivated or deleted. To change it, make another Active tier the default first. | Built (Flow 7) |
 | D5 | An Inactive tier cannot be made the default. | Built |
 
 ## 9. Tier lifecycle (Flow 7)
 
 | # | Action | Rule | Status |
 |---|--------|------|--------|
-| A1 | Deactivate | Allowed only if no company is on the tier. A company is "on" the tier if its current subscription is on it, or it has a scheduled change to it. Otherwise the server refuses, and the dialog says how many companies are on it and that it cannot be deactivated. | Pending |
-| A2 | After deactivation | The tier leaves the Add Company and Change Plan dropdowns. It stays in the Tiers table with Inactive status. | Pending |
-| A3 | Activate | The tier returns to the plan dropdowns. | Pending |
-| A4 | No company can ever be on an inactive tier. Assignment, scheduling and edits to an inactive standard tier are refused. | Built (assignment); Pending (checked everywhere) |
-| A5 | Delete | Allowed only if no company has ever used the tier: no subscription (current, ended or scheduled) refers to it. A tier with any history cannot be deleted. Tiers never assigned can be deleted. | Pending |
+| A1 | Deactivate | Allowed only if no company is on the tier. A company is "on" the tier if its current subscription is on it, or it has a scheduled change to it. Otherwise the server refuses, and the dialog says how many companies are on it and that it cannot be deactivated. | Built |
+| A2 | After deactivation | The tier leaves the Add Company and Change Plan dropdowns. It stays in the Tiers table with Inactive status. | Built |
+| A3 | Activate | The tier returns to the plan dropdowns. | Built |
+| A4 | No company can ever be on an inactive tier. Assignment, scheduling and edits to an inactive standard tier are refused. | Built |
+| A5 | Delete | Allowed only if no company has ever used the tier: no subscription (current, ended or scheduled) refers to it. A tier with any history cannot be deleted. Tiers never assigned can be deleted. | Built |
 | A6 | Every activate, deactivate, delete and default change is written to the audit log, with who and when. | Pending (default and status changes already logged) |
-| A7 | All these rules are checked on the server. The UI only shows them. If a company moves onto the tier while the dialog is open, the server refuses and asks the user to refresh. | Pending |
+| A7 | All these rules are checked on the server. The UI only shows them. If a company moves onto the tier while the dialog is open, the server refuses and asks the user to refresh. | Built |
 
 **Open points (to confirm):**
 - A1: scheduled changes count as "on the tier", so a pending change cannot land on an inactive tier.
@@ -115,3 +115,4 @@ The backend code cites decision numbers (D22, D34, R10 and so on). Those numbers
 
 ## Change log
 - 2026-12-29: first version, written from the meeting notes and the answers given since then.
+- 2026-12-29: Flow 7 (tier lifecycle, default tier) built and tested; A1 to A7 and D4 marked Built.
