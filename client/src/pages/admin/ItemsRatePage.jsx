@@ -28,7 +28,6 @@ import { fetchAdminProductChildren } from '@/rtk/features/admin/adminSlice'
 function SingleDetailsDialog({ product, open, onClose }) {
   const { t } = useTranslation()
   const pricing = product ? unitBreakdown(product) : null
-  const dash = t('shared.emDash', { defaultValue: '—' })
 
   return (
     <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
@@ -74,7 +73,7 @@ function SingleDetailsDialog({ product, open, onClose }) {
                 {t('itemsRate.colDiscount')}
               </dt>
               <dd className="text-right">
-                {pricing.discountPct > 0 ? `${pricing.discountPct}%` : dash}
+                {product.discountPct || 0}%
               </dd>
               <dt className="text-muted-foreground">
                 {t('itemsRate.colTax')}

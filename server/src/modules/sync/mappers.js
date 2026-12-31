@@ -237,20 +237,21 @@ export function mapCloudProductRow(
   if (!product.id || !product.name) return null;
 
   let { categoryId, subcategoryId } = resolveProductCategoryIds(product, childParentMap);
+  const productType = resolveProductType(product);
 
   // Variant children often omit categoryId — inherit from parent row in same snapshot
   const parentId = product.parentId ?? product.parent_id ?? null;
-  if (!categoryId && parentId && categoryByProductId?.has(parentId)) {
+  if (productType !== 'bundle' && !categoryId && parentId && categoryByProductId?.has(parentId)) {
     const inherited = categoryByProductId.get(parentId);
     categoryId = inherited.categoryId;
     subcategoryId = subcategoryId ?? inherited.subcategoryId;
   }
 
   // Last resort: keep catalog import alive when cloud omits category on variant parents
-  if (!categoryId && fallbackCategoryId) {
+  if (!categoryId && productType !== 'bundle') {
+    if (!fallbackCategoryId) return null;
     categoryId = fallbackCategoryId;
   }
-  if (!categoryId) return null;
 
   const stockFromInventory = inventoryMap.get(product.id);
   const stock =
@@ -258,7 +259,6 @@ export function mapCloudProductRow(
       ? stockFromInventory
       : Number(product.stock ?? product.quantity ?? 0);
 
-  const productType = resolveProductType(product);
   const offerId = product.offerId ?? product.offer_id ?? null;
   // When offersMap is provided, only link if the offer exists in the snapshot.
   const resolvedOfferId =

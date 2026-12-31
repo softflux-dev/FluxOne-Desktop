@@ -39,8 +39,9 @@ export function list(req, res) {
     if (role !== ROLES.CASHIER) return success(res, { employees });
 
     const localById = new Map(employees.map(employee => [employee.id, employee]));
-    const roster = employeeModel.getBranchStaffRoster(branchId)?.map(staff => {
-      const local = staff.role === ROLES.CASHIER ? localById.get(staff.userId) : null;
+    const cashiers = employeeModel.getBranchStaffRoster(branchId)?.filter(staff => staff.role === ROLES.CASHIER);
+    const roster = cashiers?.map(staff => {
+      const local = localById.get(staff.userId);
       if (!local) return { ...staff, canManage: false };
       return {
         ...staff,

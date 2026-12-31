@@ -207,7 +207,7 @@ export default function CashiersPage() {
   const [editId, setEditId] = useState(null)
   const [target, setTarget] = useState(null)
 
-  const staff = branchStaff ?? cashiers
+  const staff = (branchStaff ?? cashiers).filter(row => row.role === 'cashier')
   const selected = staff.find(row => row.id === viewId)
   const editCashier = staff.find(row => row.canManage && row.id === editId)
   const types = [...new Set(staff.flatMap(row => row.hardware.map(device => device.type)).filter(Boolean))].sort()
@@ -224,8 +224,8 @@ export default function CashiersPage() {
   const start = (current - 1) * pageSize
   const end = Math.min(start + pageSize, filtered.length)
 
-  const activeCount = cashiers.filter(row => row.isActive).length
-  const inactiveCount = cashiers.length - activeCount
+  const activeCount = staff.filter(row => row.isActive).length
+  const inactiveCount = staff.length - activeCount
   const hasFilters = Boolean(query || status || type)
 
   const changeFilter = (setter) => (event) => {
@@ -279,7 +279,7 @@ export default function CashiersPage() {
         <StatCard
           icon={Users}
           label={t('cashierManagement.totalCashiers', { defaultValue: 'Total cashiers' })}
-          value={cashiers.length}
+          value={staff.length}
           tone="bg-[var(--brand-soft)] text-primary"
         />
         <StatCard

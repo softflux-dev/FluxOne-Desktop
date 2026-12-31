@@ -90,6 +90,39 @@ function purgeLegacySeedData(db) {
   db.prepare(`UPDATE tax_rules SET is_active = 0 WHERE id LIKE 'tax_%'`).run();
 }
 
+export function needsBundleCategoryRefresh() {
+  return Boolean(connectDb().prepare(
+    'SELECT bundle_category_refresh FROM sync_meta WHERE id = 1'
+  ).pluck().get());
+}
+
+// A delta omits unchanged products. Repair only explicitly uncategorized bundles
+// from the branch snapshot without replaying prices, inventory or pending sales.
+export function repairBundleCategories(snapshot, branchId) {
+  if (!branchId || snapshot?.branch?.id !== branchId || !Array.isArray(snapshot.products)) return;
+  const db = connectDb();
+  db.transaction(() => {
+    const meta = syncMetaModel.getSyncMeta();
+    if (meta?.branchId !== branchId || !needsBundleCategoryRefresh()) return;
+    const clear = db.prepare(`
+      UPDATE products SET category_id = '', subcategory_id = NULL
+      WHERE id = ? AND product_type = 'bundle'
+    `);
+    for (const product of snapshot.products) {
+      if (product.type !== 'bundle' || !product.id) continue;
+      const category = Object.hasOwn(product, 'categoryId') ? product.categoryId : product.category_id;
+      if (category !== null && category !== '') continue;
+      ensureEmptyCategory(db);
+      clear.run(product.id);
+    }
+    db.prepare('UPDATE sync_meta SET bundle_category_refresh = 0 WHERE id = 1').run();
+  })();
+}
+
+function ensureEmptyCategory(db) {
+  db.prepare("INSERT INTO categories (id, name, is_active) VALUES ('', '', 0) ON CONFLICT(id) DO NOTHING").run();
+}
+
 export function applyCatalogSnapshot(data = {}, { isBootstrap = false, deferBootstrapDone = false } = {}) {
   const snapshot = normalizeSnapshot(data);
   const counts = {
@@ -466,7 +499,16 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
       row.subcategoryId = null;
     }
     if (!rootIds.has(row.categoryId)) {
-      if (fallbackCategoryId && rootIds.has(fallbackCategoryId)) {
+      if (row.productType === 'bundle') {
+        // products.category_id is a required FK. Reserve the inactive empty key
+        // for uncategorized bundles so no real category filter matches them.
+        if (!rootIds.has('')) {
+          ensureEmptyCategory(db);
+          rootIds.add('');
+        }
+        row.categoryId = '';
+        row.subcategoryId = null;
+      } else if (fallbackCategoryId && rootIds.has(fallbackCategoryId)) {
         row.categoryId = fallbackCategoryId;
         row.subcategoryId = null;
       } else {

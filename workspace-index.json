@@ -5,8 +5,8 @@
     "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1823,
-    "projectFiles": 613,
+    "files": 1824,
+    "projectFiles": 614,
     "counts": {
       "git-metadata": 1210,
       "text": 32,
@@ -16,7 +16,7 @@
       "lockfile": 4,
       "asset": 3,
       "sqlite-artifact": 16,
-      "sql": 25,
+      "sql": 26,
       "workspace-index": 1
     },
     "excluded": [
@@ -27148,6 +27148,14 @@
       "tracked": false,
       "kind": "sql",
       "lines": 20
+    },
+    {
+      "path": "server/src/database/migrations/030_bundle_category_refresh.sql",
+      "area": "server",
+      "bytes": 399,
+      "tracked": true,
+      "kind": "sql",
+      "lines": 7
     },
     {
       "path": "server/src/database/seed.js",

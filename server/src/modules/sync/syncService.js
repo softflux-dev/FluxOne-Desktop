@@ -18,6 +18,8 @@ import {
 } from './mappers.js';
 import {
   applyCatalogSnapshot,
+  needsBundleCategoryRefresh,
+  repairBundleCategories,
   applyCloudSales,
   markBootstrapDone,
 } from './syncApply.js';
@@ -225,6 +227,15 @@ export async function pullDelta() {
   }
 
   try {
+    if (needsBundleCategoryRefresh()) {
+      try {
+        const snapshot = await cloudClient.getBootstrap(meta.branchId);
+        repairBundleCategories(snapshot, meta.branchId);
+      } catch {
+        // Retry next sync without blocking normal incremental updates.
+        console.warn('Bundle category refresh deferred until next sync.');
+      }
+    }
     const data = await cloudClient.getDelta(meta.branchId, since);
     const counts = applyDelta(await enrichStaffSnapshot(data, meta.branchId));
     const result = { pulled: true, counts, raw: data };

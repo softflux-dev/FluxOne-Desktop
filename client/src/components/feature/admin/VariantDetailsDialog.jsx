@@ -213,7 +213,7 @@ export default function VariantDetailsDialog({
                             </span>
                           ) : (
                             <span className="text-muted-foreground">
-                              {t('shared.emDash')}
+                              0%
                             </span>
                           )}
                         </TableCell>

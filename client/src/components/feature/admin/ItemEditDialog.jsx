@@ -119,7 +119,7 @@ export default function ItemEditDialog({ product, open, onClose, onSaved }) {
             </span>
             <span>
               {source?.name || product?.name} ·{' '}
-              {source?.category || product?.category}
+              {source?.category || product?.category || t('shared.emDash')}
               {(source?.subCategory || product?.subCategory)
                 ? ` / ${source?.subCategory || product?.subCategory}`
                 : ''}

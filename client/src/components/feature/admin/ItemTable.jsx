@@ -163,7 +163,6 @@ export default function ItemTable({
   onViewBundle,
 }) {
   const { t } = useTranslation()
-  const dash = t('shared.emDash', { defaultValue: '—' })
 
   if (!products.length) {
     return <EmptyState message={t('itemsRate.emptyFiltered')} />
@@ -230,7 +229,7 @@ export default function ItemTable({
                   </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {p.category}
+                  {p.category || t('shared.emDash')}
                   {p.subCategory ? ` · ${p.subCategory}` : ''}
                 </TableCell>
 
@@ -266,11 +265,7 @@ export default function ItemTable({
                           : t('itemsRate.taxExempt')}
                       </p>
                     </TableCell>
-                    <TableCell>
-                      {pricing.discountPct > 0
-                        ? `${pricing.discountPct}%`
-                        : dash}
-                    </TableCell>
+                    <TableCell>{pricing.discountPct}%</TableCell>
                     <TableCell className="whitespace-nowrap font-semibold">
                       {formatMoney(pricing.final)}
                     </TableCell>
