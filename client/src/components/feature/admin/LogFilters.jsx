@@ -1,10 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import DateInput, { FILTER_SELECT_CLASS } from '@/components/shared/DateInput'
+import DateRangeInput, { FILTER_SELECT_CLASS } from '@/components/shared/DateInput'
 import ClearFiltersButton from '@/components/shared/ClearFiltersButton'
 import { LOG_ACTIONS } from '@/config/adminLogs'
 
 const EMPTY_FILTERS = {
-  date: '',
+  from: '',
+  to: '',
   action: '',
   cashierId: '',
 }
@@ -31,12 +32,7 @@ export default function LogFilters({ filters, cashiers, onChange }) {
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <DateInput
-          value={filters.date || ''}
-          onChange={(e) => set('date', e.target.value)}
-          title={t('activityLogs.dateTitle')}
-          className="h-10 w-auto cursor-pointer"
-        />
+        <DateRangeInput from={filters.from} to={filters.to} onChange={set} />
         <select
           aria-label={t('activityLogs.actionFilterAria')}
           value={filters.action}

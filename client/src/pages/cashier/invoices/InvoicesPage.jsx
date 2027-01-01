@@ -26,9 +26,8 @@ export default function InvoicesPage() {
   const { loadInvoice, reprint, loadExchanges } = useInvoiceActions()
   const [filters, setFilters] = useState({
     q: searchParams.get('reference') || '',
-    day: '',
-    hourFrom: '',
-    hourTo: '',
+    from: '',
+    to: '',
     type: '',
   })
   const deferredFilters = useDeferredValue(filters)
@@ -67,7 +66,7 @@ export default function InvoicesPage() {
     if (uid) {
       navigate(PATHS.invoiceDetail(uid))
     } else if (legacyReceiptReference(value)) {
-      handleFilterChange({ q: value.trim(), day: '', hourFrom: '', hourTo: '', type: '' })
+      handleFilterChange({ q: value.trim(), from: '', to: '', type: '' })
     }
   }
 
@@ -152,10 +151,9 @@ export default function InvoicesPage() {
   }
 
   const hasActiveFilters = Boolean(
-    filters.day ||
+    filters.from ||
+    filters.to ||
       filters.q ||
-      filters.hourFrom ||
-      filters.hourTo ||
       filters.type,
   )
   const legacyReference = legacyReceiptReference(filters.q)

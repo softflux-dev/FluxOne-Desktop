@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils'
 
 const LOGS_PAGE_SIZE = 10
 const EMPTY_FILTERS = {
-  date: '',
+  from: '',
+  to: '',
   action: '',
   cashierId: '',
 }
@@ -80,7 +81,7 @@ export default function ActivityLogsPage() {
               <LogTable
                 logs={pageLogs}
                 emptyMessage={
-                  filters.date
+                  filters.from || filters.to
                     ? t('activityLogs.emptyFiltered')
                     : t('activityLogs.emptyDefault')
                 }

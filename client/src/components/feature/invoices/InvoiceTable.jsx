@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import { formatMoney, formatMoneyExact } from '@/lib/formatCurrency'
+import { formatRecordedMoney, formatMoneyExact } from '@/lib/formatCurrency'
 import { getInvoiceActions } from '@/lib/invoiceActions'
 import { normalizeInvoiceUid } from '@/lib/mapInvoice'
 import { PATHS } from '@/router/paths'
@@ -60,7 +60,7 @@ export default function InvoiceTable({
             <TableHead className="h-11 px-3">{t('invoices.colSubTotal')}</TableHead>
             <TableHead className="h-11 px-3">{t('invoices.colDiscount')}</TableHead>
             <TableHead className="h-11 px-3">{t('invoices.colTax')}</TableHead>
-            <TableHead className="h-11 px-3">{t('invoices.colTotalPrice')}</TableHead>
+            <TableHead className="h-11 px-3">{t('invoices.colNetRevenue')}</TableHead>
             <TableHead className="h-11 px-3">{t('invoices.colType')}</TableHead>
             <TableHead className="h-11 px-3">{t('invoices.colPaymentStatus')}</TableHead>
             <TableHead className={`h-11 px-3 ${STICKY_ACTIONS}`}>
@@ -114,7 +114,9 @@ export default function InvoiceTable({
                   {formatMoneyExact(inv.tax || 0)}
                 </TableCell>
                 <TableCell className="px-3 py-3.5 whitespace-nowrap">
-                  {formatMoney(inv.total)}
+                  <span title={t('invoices.colTotalPrice') + ': ' + formatRecordedMoney(inv.total)}>
+                    {formatRecordedMoney(inv.netRevenue)}
+                  </span>
                 </TableCell>
                 <TableCell className="px-3 py-3.5">
                   <TypePill type={type} />

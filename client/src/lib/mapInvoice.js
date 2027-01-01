@@ -377,36 +377,13 @@ export function mapExchangeEvents(events = []) {
   }))
 }
 
-// UI filter hours (`9`) → API `09:00`
-export function hourToApiTime(hour) {
-  if (hour === '' || hour == null) return undefined
-  const raw = String(hour).trim()
-  if (/^\d{2}:\d{2}/.test(raw)) return raw.slice(0, 5)
-  const n = Number(raw)
-  if (Number.isNaN(n)) return undefined
-  return `${String(n).padStart(2, '0')}:00`
-}
-
 // UI filters → GET /invoices query
-export function buildInvoiceListParams({
-  q,
-  day,
-  hourFrom,
-  hourTo,
-} = {}) {
+export function buildInvoiceListParams({ q, from, to } = {}) {
   const params = {}
   const query = (q || '').trim()
   if (query) params.q = legacyReceiptReference(query) ?? query
-  if (day) params.date = day
-  let tf = hourToApiTime(hourFrom)
-  let tt = hourToApiTime(hourTo)
-  if (tf && tt && tf > tt) {
-    const swap = tf
-    tf = tt
-    tt = swap
-  }
-  if (tf) params.timeFrom = tf
-  if (tt) params.timeTo = tt
+  if (from) params.from = from
+  if (to) params.to = to
   return params
 }
 
@@ -421,10 +398,27 @@ function signedInvoiceTotal(inv) {
   return total
 }
 
-// Map invoice list to stats
+// Sum the same matching documents for both the KPI and the sale groups.
+// Keep the latest document intact for viewing, printing and refunds.
+function revenueCents(invoice) {
+  return Math.round(signedInvoiceTotal(invoice) * 100)
+}
+
+export function invoiceRevenueRows(invoices, latestInvoices) {
+  const saleKey = (invoice) => invoice.originalInvoiceId ?? invoice.invoiceUid
+  const amounts = new Map()
+  for (const invoice of invoices) {
+    const key = saleKey(invoice)
+    amounts.set(key, (amounts.get(key) ?? 0) + revenueCents(invoice))
+  }
+  return latestInvoices
+    .filter((invoice) => amounts.has(saleKey(invoice)))
+    .map((invoice) => ({ ...invoice, netRevenue: amounts.get(saleKey(invoice)) / 100 }))
+}
+
 export function invoiceStatsFromList(invoices) {
   const list = invoices || []
-  const netRevenue = list.reduce((s, i) => s + signedInvoiceTotal(i), 0)
+  const netRevenue = list.reduce((s, i) => s + revenueCents(i), 0) / 100
   const start = new Date()
   start.setHours(0, 0, 0, 0)
   const todaySales = list
@@ -432,7 +426,7 @@ export function invoiceStatsFromList(invoices) {
       const at = i.createdAt instanceof Date ? i.createdAt : new Date(i.createdAt)
       return at >= start
     })
-    .reduce((s, i) => s + signedInvoiceTotal(i), 0)
+    .reduce((s, i) => s + revenueCents(i), 0) / 100
   return {
     totalRevenue: netRevenue,
     count: list.length,

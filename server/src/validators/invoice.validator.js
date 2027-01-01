@@ -27,6 +27,8 @@ const qSchema = z.preprocess(emptyToUndef, z.string().trim().min(1).optional());
 // List filters: date, time-to-time, invoice id search
 export const listInvoicesQuerySchema = z.object({
   date: dateSchema,
+  from: dateSchema,
+  to: dateSchema,
   timeFrom: timeSchema,
   timeTo: timeSchema,
   q: qSchema,

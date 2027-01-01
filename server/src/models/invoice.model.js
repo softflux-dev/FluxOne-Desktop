@@ -7,6 +7,7 @@ import { getCompanyPrefix } from './store.model.js';
 import { formatSaleNumber, isPublicInvoiceId, isSaleNumber, MAX_INVOICE_SEQUENCE, withFreshInvoiceUid } from '../shared/utils/invoiceUid.js';
 import {
   invoiceShopWindow,
+  auditShopWindow,
   shopLocalCreatedAt,
 } from '../shared/utils/shopTime.util.js';
 
@@ -274,13 +275,23 @@ export function listChildInvoices(invoice, { branchId }) {
   `).all({ id: invoice.id, rootUid: invoice.visibleParentInvoiceUid ?? invoice.invoiceUid, branchId });
 }
 
-export function listInvoices({ date, timeFrom, timeTo, q } = {}, { includeHistory = false, branchId } = {}) {
+export function listInvoices({ date, from, to, timeFrom, timeTo, q } = {}, { includeHistory = false, branchId } = {}) {
   const clauses = [];
   const params = {};
   const scoped = branchId !== undefined;
   const branchFilter = scoped ? 'i.branch_id = @branchId' : '';
   if (scoped) params.branchId = branchId;
   const localAt = shopLocalCreatedAt('i');
+  // Apply the same time filter on each shop day in the range.
+  const range = !date && auditShopWindow({ from, to });
+  if (range?.from) {
+    clauses.push(`${localAt} >= @rangeStart`);
+    params.rangeStart = range.from;
+  }
+  if (range?.to) {
+    clauses.push(`${localAt} <= @rangeEnd`);
+    params.rangeEnd = range.to;
+  }
   const window = invoiceShopWindow({ date, timeFrom, timeTo });
 
   if (window?.kind === 'datetime') {

@@ -66,5 +66,37 @@ test('invoice revenue uses signed exchange adjustments and preserves legacy tota
     assert.equal(renderer.invoiceStatsFromList([invoice]).totalRevenue, expected, uid)
   }
   assert.equal(renderer.invoiceStatsFromList(invoices).totalRevenue, 1025)
+  const latest = ['REVZERO1', 'REVLEG01'].map(uid => invoices.find(i => i.invoiceUid === uid))
+  const grouped = renderer.invoiceRevenueRows(invoices, latest)
+  assert.deepEqual(grouped.map(i => i.netRevenue), [725, 300])
+  assert.equal(grouped[0].total, 825)
+  assert.equal(grouped.reduce((sum, i) => sum + i.netRevenue, 0), renderer.invoiceStatsFromList(invoices).totalRevenue)
+  // A date or type filter can exclude the original sale and include only the refund.
+  const refund = invoices.filter(i => i.type === 'Return')
+  assert.deepEqual(renderer.invoiceRevenueRows(refund, latest).map(i => i.netRevenue), [-200])
+  const sale = { invoiceUid: 'TEST0001', total: 50.55 }
+  const returned = { invoiceUid: 'TEST0002', originalInvoiceId: sale.invoiceUid, type: 'Return', total: 50.55 }
+  assert.equal(renderer.invoiceRevenueRows([sale, returned], [returned])[0].netRevenue, 0)
+  assert.equal(renderer.invoiceRevenueRows([sale], [returned])[0].netRevenue, 50.55)
 })
+test('invoice ranges include both shop dates and apply hours per day', async () => {
+  const { listInvoicesQuerySchema } = await import('../src/validators/invoice.validator.js')
+  const from = '2027-01-01'
+  const to = '2027-01-02'
+  add('INV-7000', '2026-12-31 18:59:59')
+  add('INV-7001', '2026-12-31 19:00:00')
+  add('INV-7002', '2027-01-01 05:00:00')
+  add('INV-7003', '2027-01-01 12:00:00')
+  add('INV-7004', '2027-01-02 05:00:00')
+  add('INV-7005', '2027-01-02T18:59:59.999Z')
+  add('INV-7006', '2027-01-02 19:00:00')
+  const ids = query => listInvoices(listInvoicesQuerySchema.parse(query))
+    .filter(row => row.id.startsWith('INV-7')).map(row => Number(row.id.slice(-1)))
+  assert.deepEqual(ids({ from, to }), [5, 4, 3, 2, 1])
+  assert.deepEqual(ids({ from }), [6, 5, 4, 3, 2, 1])
+  assert.deepEqual(ids({ to }), [5, 4, 3, 2, 1, 0])
+  assert.deepEqual(ids({ from, to: from }), ids({ date: from }))
+  assert.deepEqual(ids({ from, to, timeFrom: '09:00', timeTo: '11:00' }), [4, 2])
+})
+
 test.after(() => { closeDb(); fs.rmSync(dbFile, { force: true }) })

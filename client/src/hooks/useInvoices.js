@@ -13,21 +13,19 @@ import { selectAuthToken } from '@/rtk/features/auth/authSlice'
 import { selectInvoiceSyncRevision } from '@/rtk/features/sync/syncSlice'
 import {
   buildInvoiceListParams,
+  invoiceRevenueRows,
   invoiceStatsFromList,
 } from '@/lib/mapInvoice'
 import { toResultError } from '@/api/result'
 import { INVOICE_PAGE_SIZE } from '@/config/invoices'
 
-const saleKey = (invoice) => invoice.originalInvoiceId ?? invoice.invoiceUid
-
 /**
- * Invoice list — server filters date/time/q; type filter is client-side.
+ * Invoice list — server filters dates and search; type filter is client-side.
  */
 export function useInvoices({
   q = '',
-  day = '',
-  hourFrom = '',
-  hourTo = '',
+  from = '',
+  to = '',
   type = '',
   page = 1,
   pageSize = INVOICE_PAGE_SIZE,
@@ -44,8 +42,8 @@ export function useInvoices({
   const syncRevision = useAppSelector(selectInvoiceSyncRevision)
 
   const params = useMemo(
-    () => buildInvoiceListParams({ q, day, hourFrom, hourTo }),
-    [q, day, hourFrom, hourTo],
+    () => buildInvoiceListParams({ q, from, to }),
+    [q, from, to],
   )
   const currentParams = JSON.stringify(params)
   const currentError = requestParams === currentParams ? error : null
@@ -60,10 +58,7 @@ export function useInvoices({
     return type ? list.filter((invoice) => invoice.type === type) : list
   }, [list, type, resultParams, currentParams])
 
-  const grouped = useMemo(() => {
-    const matchingSales = new Set(filtered.map(saleKey))
-    return latestList.filter((invoice) => matchingSales.has(saleKey(invoice)))
-  }, [filtered, latestList])
+  const grouped = useMemo(() => invoiceRevenueRows(filtered, latestList), [filtered, latestList])
 
   const stats = useMemo(() => invoiceStatsFromList(filtered), [filtered])
 

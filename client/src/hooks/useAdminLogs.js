@@ -14,11 +14,10 @@ import { adminLogStats, filterMappedLogs } from '@/lib/mapAdmin'
 import { toResultError } from '@/api/result'
 
 /**
- * Admin activity logs — empty date = all; picked date is one shop day on the server.
+ * Activity logs use inclusive shop-local dates.
  * Action / cashier are filtered client-side.
  */
 export function useAdminLogs({
-  date = '',
   from = '',
   to = '',
   action = '',
@@ -35,14 +34,10 @@ export function useAdminLogs({
 
   const params = useMemo(() => {
     const p = {}
-    if (date) {
-      p.date = date
-      return p
-    }
     if (from) p.from = from
     if (to) p.to = to
     return p
-  }, [date, from, to])
+  }, [from, to])
 
   useEffect(() => {
     if (skip || !token) return
