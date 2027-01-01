@@ -440,11 +440,11 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
     `
     INSERT INTO products (
       id, sku, display_id, barcode, name, category_id, subcategory_id,
-      price, discount, offer_id, stock, is_popular, image_url, is_active,
+      price, discount, discount_override, offer_id, stock, is_popular, image_url, is_active,
       product_type, parent_id, variant_label, variant_options, bundle_items
     ) VALUES (
       @id, @sku, @displayId, @barcode, @name, @categoryId, @subcategoryId,
-      @price, @discount, @offerId, @stock, @isPopular, @imageUrl, @isActive,
+      @price, @discount, @discountOverride, @offerId, @stock, @isPopular, @imageUrl, @isActive,
       @productType, @parentId, @variantLabel, @variantOptions, @bundleItems
     )
     ON CONFLICT(id) DO UPDATE SET
@@ -456,6 +456,7 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
       subcategory_id = excluded.subcategory_id,
       price = excluded.price,
       discount = excluded.discount,
+      discount_override = excluded.discount_override,
       offer_id = excluded.offer_id,
       stock = excluded.stock,
       is_popular = excluded.is_popular,
@@ -533,6 +534,7 @@ function applyProducts(db, products = [], { inventoryMap, categories, offersMap 
       subcategoryId: row.subcategoryId,
       price: row.price,
       discount: row.discount,
+      discountOverride: row.discountOverride,
       offerId,
       stock: Math.max(0, row.stock + (pendingStock.get(row.id) || 0)),
       isPopular: row.isPopular,
@@ -657,8 +659,8 @@ function applyOffers(db, offers = [], { offersProvided = false } = {}) {
   const syncLinkedDiscount = db.prepare(
     `
     UPDATE products
-    SET discount = @percent, updated_at = datetime('now')
-    WHERE offer_id = @id
+    SET discount = COALESCE(discount_override, @fallback), updated_at = datetime('now')
+    WHERE offer_id = @id AND discount IS NOT COALESCE(discount_override, @fallback)
   `
   );
 
@@ -678,8 +680,7 @@ function applyOffers(db, offers = [], { offersProvided = false } = {}) {
       categoryId,
       isActive: row.isActive,
     });
-    // Offer % is source of truth when BM edits Discounts (products may be absent from delta).
-    syncLinkedDiscount.run({ id: row.id, percent: row.percent });
+    syncLinkedDiscount.run({ id: row.id, fallback: row.isActive ? row.percent : 0 });
     keepIds.push(row.id);
     count += 1;
   }
@@ -690,7 +691,7 @@ function applyOffers(db, offers = [], { offersProvided = false } = {}) {
     db.prepare(
       `
       UPDATE products
-      SET offer_id = NULL, updated_at = datetime('now')
+      SET offer_id = NULL, discount = COALESCE(discount_override, 0), updated_at = datetime('now')
       WHERE offer_id IS NOT NULL
         AND offer_id NOT IN (${placeholders})
     `
@@ -708,7 +709,7 @@ function applyOffers(db, offers = [], { offersProvided = false } = {}) {
     db.prepare(
       `
       UPDATE products
-      SET offer_id = NULL, updated_at = datetime('now')
+      SET offer_id = NULL, discount = COALESCE(discount_override, 0), updated_at = datetime('now')
       WHERE offer_id IS NOT NULL
     `
     ).run();

@@ -35,6 +35,7 @@ export function publicInvoiceRow(row) {
     discount: row.discount,
     tax: row.tax,
     total: row.total,
+    exchangeNetDue: row.type === 'Exchange' && row.parentInvoiceUid ? row.netDue ?? null : null,
     type: row.type,
     paymentStatus: row.paymentStatus,
     exchangeCount,

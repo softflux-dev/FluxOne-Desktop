@@ -325,6 +325,7 @@ export function listInvoices({ date, timeFrom, timeTo, q } = {}, { includeHistor
                )
              ) AS itemCount,
              i.subtotal, i.discount, i.tax, i.total, i.type,
+             i.net_due AS netDue,
              i.payment_status AS paymentStatus,
              ${history ? 'matching.id IS NOT NULL' : '1'} AS matchesFilters,
              ${exchangeCount(scoped)} AS exchangeCount,

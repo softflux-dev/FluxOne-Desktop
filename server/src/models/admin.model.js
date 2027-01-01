@@ -189,6 +189,7 @@ export function updateProduct({ id, price, discount }) {
     UPDATE products SET
       price = COALESCE(@price, price),
       discount = COALESCE(@discount, discount),
+      discount_override = COALESCE(@discount, discount_override),
       updated_at = datetime('now')
     WHERE id = @id
   `

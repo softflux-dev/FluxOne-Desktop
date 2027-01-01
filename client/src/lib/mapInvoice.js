@@ -125,6 +125,7 @@ export function mapInvoiceListRow(row) {
     discount: Number(row.discount) || 0,
     tax: Number(row.tax) || 0,
     total: Number(row.total) || 0,
+    exchangeNetDue: row.exchangeNetDue ?? null,
     type: row.type || 'Sale',
     paymentStatus: displayPaymentStatus(row.paymentStatus),
     exchangeCount: Number(row.exchangeCount) || 0,
@@ -409,10 +410,14 @@ export function buildInvoiceListParams({
   return params
 }
 
-// Net revenue sign — Returns subtract; Sales/Exchange add header total.
+// Legacy in-place exchanges keep the header total. Exchange children contribute only their adjustment.
 function signedInvoiceTotal(inv) {
   const total = Number(inv.total) || 0
   if ((inv.type || 'Sale') === 'Return') return -total
+  if (inv.type === 'Exchange' && inv.exchangeNetDue != null) {
+    const adjustment = Number(inv.exchangeNetDue)
+    if (Number.isFinite(adjustment)) return adjustment
+  }
   return total
 }
 

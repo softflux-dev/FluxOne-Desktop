@@ -21,11 +21,11 @@ const admin = await import('../src/models/admin.model.js');
 const { getById, list, print } = await import('../src/controllers/invoice.controller.js');
 const { create: createReturn } = await import('../src/controllers/return.controller.js');
 const { start: startExchange, listByInvoice } = await import('../src/controllers/exchange.controller.js');
-const { checkout, listTabs, totals } = await import('../src/controllers/sale.controller.js');
+const { addItem, checkout, listTabs, totals } = await import('../src/controllers/sale.controller.js');
 const { applyCatalogSnapshot, applyCloudSales } = await import('../src/modules/sync/syncApply.js');
-const { updateSyncMeta } = await import('../src/models/syncMeta.model.js');
+const { getSyncMeta, updateSyncMeta } = await import('../src/models/syncMeta.model.js');
 const { findByClientEventId, insertOutboxEvent, listFailedSummaries, markRejected } = await import('../src/models/syncOutbox.model.js');
-const { pushOutbox, runSyncCycle } = await import('../src/modules/sync/syncService.js');
+const { pullDelta, pushOutbox, runSyncCycle } = await import('../src/modules/sync/syncService.js');
 
 migrate();
 const db = connectDb();
@@ -701,5 +701,90 @@ test('ordinary sync shares Web Sale IDs across tills and recovers a lost acknowl
     if (originalFlag === undefined) delete process.env.CLOUD_INVOICE_DOCUMENT_SYNC;
     else process.env.CLOUD_INVOICE_DOCUMENT_SYNC = originalFlag;
     await new Promise((resolve) => receiver.close(resolve));
+  }
+});
+
+test('catalog replay repairs stale discounts and offer-only deltas preserve product overrides', async () => {
+  const originalPath = config.sqlitePath;
+  const branchId = randomUUID();
+  const offer = { id: randomUUID(), name: 'Offer', percent: 100 };
+  const products = [
+    { id: 'override', type: 'single', discountPercent: '50.00' },
+    { id: 'inherited', type: 'bundle', discountPercent: null },
+    { id: 'parent', type: 'variant', discountPercent: 100 },
+    { id: 'child', type: 'single', parentId: 'parent', discountPercent: 0 },
+  ].map(product => ({ name: product.id, itemCode: product.id, sellingPrice: 400,
+    categoryId: 'catalog', offerId: offer.id, stock: 5, ...product }));
+  const rewind = '1970-01-01T00:00:00.000Z';
+  const later = '2027-01-01T00:00:00.000Z';
+  let requestedSince;
+  const receiver = createServer((req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const data = { items: [] };
+    if (url.pathname === '/api/sync/delta') {
+      requestedSince = url.searchParams.get('since');
+      Object.assign(data, { syncVersion: later, offers: [offer],
+        products: requestedSince === rewind ? products : [] });
+    }
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ success: true, data }));
+  });
+  receiver.listen(0, '127.0.0.1');
+  await once(receiver, 'listening');
+  try {
+    closeDb();
+    config.sqlitePath = join(directory, 'catalog-discounts.db');
+    migrate();
+    const local = connectDb();
+    applyCatalogSnapshot({ categories: [{ id: 'catalog', name: 'Catalog' }], products, offers: [offer] });
+    const discounts = () => products.map(({ id }) => catalog.findProductById(id).discount);
+    assert.deepEqual(discounts(), [50, 100, 100, 0]);
+    updateSyncMeta({ branchId, bootstrapDone: true, syncVersion: later, accessToken: 'fixture',
+      cloudApiUrl: `http://127.0.0.1:${receiver.address().port}` });
+
+    const eventId = randomUUID();
+    insertOutboxEvent({ clientEventId: eventId, eventType: 'cashier_log', deviceId: randomUUID(), payload: {} });
+    const getEvent = () => findByClientEventId(eventId);
+    const beforeEvent = getEvent();
+    local.exec(`INSERT INTO invoices (id, invoice_uid, type, payment_status, total)
+      VALUES ('history', 'OLDINV01', 'Sale', 'Paid', 60);
+      UPDATE products SET discount = 100;
+      ALTER TABLE products DROP COLUMN discount_override;
+      DELETE FROM schema_migrations WHERE id = '030_product_discount_overrides.sql';`);
+    const getHistory = () => local.prepare("SELECT * FROM invoices WHERE id = 'history'").get();
+    const beforeHistory = getHistory();
+    assert.equal(getSyncMeta().syncVersion, later);
+    migrate();
+    assert.deepEqual(discounts(), [100, 100, 100, 100]);
+    assert.equal((await pullDelta()).pulled, true);
+    assert.equal(requestedSince, rewind);
+    assert.equal(getSyncMeta().syncVersion, later);
+    assert.deepEqual(discounts(), [50, 100, 100, 0]);
+
+    offer.percent = 25;
+    assert.equal((await pullDelta()).pulled, true);
+    assert.equal(requestedSince, later);
+    assert.deepEqual(discounts(), [50, 25, 100, 0]);
+    applyCatalogSnapshot({ offers: [offer], products: [{ ...products[0], offerId: null }] });
+    assert.equal(catalog.findProductById('override').discount, 50);
+    assert.equal(catalog.findProductById('override').offerId, null);
+    applyCatalogSnapshot({ offers: [] });
+    assert.deepEqual(discounts(), [50, 0, 100, 0]);
+    assert.equal(catalog.findProductById('inherited').offerId, null);
+    assert.deepEqual(getHistory(), beforeHistory);
+    assert.deepEqual(getEvent(), beforeEvent);
+
+    local.prepare(`INSERT INTO employees (id, user_id, name, role, password_hash, branch_id)
+      VALUES (?, 'cashier', 'Cashier', 'cashier', 'test', ?)`).run(auth.employeeId, branchId);
+    local.prepare("INSERT INTO cash_drawer_sessions (id, employee_id) VALUES ('drawer', ?)").run(auth.employeeId);
+    const tab = saleModel.createTab({ id: randomUUID(), cashDrawerId: 'drawer', employeeId: auth.employeeId });
+    const fresh = call(addItem, tab.id, { productId: 'override', qty: 1 });
+    assert.equal(fresh.statusCode, 201, fresh.payload.error);
+    assert.equal(fresh.payload.data.item.discount, 200);
+    assert.equal(saleModel.computeTotals([fresh.payload.data.item]).total, 200);
+  } finally {
+    closeDb();
+    config.sqlitePath = originalPath;
+    await new Promise(resolve => receiver.close(resolve));
   }
 });

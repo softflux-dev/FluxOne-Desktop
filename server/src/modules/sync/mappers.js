@@ -263,6 +263,8 @@ export function mapCloudProductRow(
   // When offersMap is provided, only link if the offer exists in the snapshot.
   const resolvedOfferId =
     offerId && (offersMap == null || offersMap.has(offerId)) ? offerId : null;
+  const discountOverride = readProductDiscountOverride(product);
+  const offer = offersMap?.get(resolvedOfferId);
 
   return {
     id: product.id,
@@ -274,7 +276,8 @@ export function mapCloudProductRow(
     categoryId,
     subcategoryId,
     price: Number(product.sellingPrice ?? product.selling_price ?? product.price ?? 0),
-    discount: resolveProductDiscountPercent(product, offersMap),
+    discountOverride,
+    discount: discountOverride ?? (offer?.isActive ? offer.percent : 0),
     offerId: resolvedOfferId,
     stock: Number.isFinite(stock) ? stock : 0,
     isPopular:
@@ -400,22 +403,14 @@ export function buildOffersMap(offers = []) {
   return map;
 }
 
-/**
- * Inventory: shelf discount = COALESCE(product.discount_percent, offer.percent, 0).
- * Prefer explicit product discount when present; else fall back to linked offer %.
- */
-export function resolveProductDiscountPercent(product = {}, offersMap = null) {
+function readProductDiscountOverride(product) {
   const raw =
     product.discountPercent ?? product.discount_percent ?? product.discount;
   if (raw !== undefined && raw !== null && raw !== '') {
     const n = Number(raw);
     if (Number.isFinite(n)) return n;
   }
-  const offerId = product.offerId ?? product.offer_id ?? null;
-  if (offerId && offersMap?.has(offerId)) {
-    return Number(offersMap.get(offerId).percent) || 0;
-  }
-  return 0;
+  return null;
 }
 
 /**
