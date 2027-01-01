@@ -750,7 +750,7 @@ test('catalog replay repairs stale discounts and offer-only deltas preserve prod
       VALUES ('history', 'OLDINV01', 'Sale', 'Paid', 60);
       UPDATE products SET discount = 100;
       ALTER TABLE products DROP COLUMN discount_override;
-      DELETE FROM schema_migrations WHERE id = '030_product_discount_overrides.sql';`);
+      DELETE FROM schema_migrations WHERE id = '031_product_discount_overrides.sql';`);
     const getHistory = () => local.prepare("SELECT * FROM invoices WHERE id = 'history'").get();
     const beforeHistory = getHistory();
     assert.equal(getSyncMeta().syncVersion, later);
@@ -782,6 +782,17 @@ test('catalog replay repairs stale discounts and offer-only deltas preserve prod
     assert.equal(fresh.statusCode, 201, fresh.payload.error);
     assert.equal(fresh.payload.data.item.discount, 200);
     assert.equal(saleModel.computeTotals([fresh.payload.data.item]).total, 200);
+
+    // A till upgraded before the rebase already has the column under the old migration name.
+    const originalAppliedAt = '2027-01-01 00:00:00';
+    local.prepare(`UPDATE schema_migrations SET id = '030_product_discount_overrides.sql', applied_at = ?
+      WHERE id = '031_product_discount_overrides.sql'`).run(originalAppliedAt);
+    const beforeAlias = getSyncMeta().syncVersion;
+    migrate();
+    assert.equal(local.prepare(`SELECT applied_at FROM schema_migrations
+      WHERE id = '031_product_discount_overrides.sql'`).pluck().get(), originalAppliedAt);
+    assert.equal(getSyncMeta().syncVersion, beforeAlias);
+    assert.deepEqual(discounts(), [50, 0, 100, 0]);
   } finally {
     closeDb();
     config.sqlitePath = originalPath;

@@ -15,6 +15,9 @@ const CODE_MIGRATIONS = {
   '021_canonical_invoice_outbox.js': canonicalizeInvoiceOutbox,
   '026_invoice_documents.js': addInvoiceDocuments,
 };
+const RENAMED_MIGRATIONS = {
+  '031_product_discount_overrides.sql': '030_product_discount_overrides.sql',
+};
 
 function ensureMigrationsTable(db) {
   db.exec(`
@@ -43,8 +46,13 @@ export function migrate() {
     'INSERT INTO schema_migrations (id) VALUES (?)'
   );
   const hasApplied = db.prepare('SELECT 1 FROM schema_migrations WHERE id = ?');
+  const recordRenamed = db.prepare(
+    'INSERT INTO schema_migrations (id, applied_at) SELECT ?, applied_at FROM schema_migrations WHERE id = ?'
+  );
   const applyOne = db.transaction((fileName) => {
     if (hasApplied.get(fileName)) return false;
+    const previousName = RENAMED_MIGRATIONS[fileName];
+    if (previousName && recordRenamed.run(fileName, previousName).changes) return true;
     if (Object.hasOwn(CODE_MIGRATIONS, fileName)) CODE_MIGRATIONS[fileName](db);
     else db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, fileName), 'utf8'));
     insert.run(fileName);

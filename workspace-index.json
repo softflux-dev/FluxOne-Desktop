@@ -5,8 +5,8 @@
     "commit": "142f00a31ef95dbcef6aa79d81a981a04292b837"
   },
   "scope": {
-    "files": 1824,
-    "projectFiles": 614,
+    "files": 1827,
+    "projectFiles": 617,
     "counts": {
       "git-metadata": 1210,
       "text": 32,
@@ -16,7 +16,7 @@
       "lockfile": 4,
       "asset": 3,
       "sqlite-artifact": 16,
-      "sql": 26,
+      "sql": 29,
       "workspace-index": 1
     },
     "excluded": [
@@ -3144,7 +3144,7 @@
       "path": "server/src/database/migrations",
       "parent": "server/src/database",
       "directories": 0,
-      "files": 27
+      "files": 31
     },
     {
       "path": "server/src/lib",
@@ -27150,12 +27150,39 @@
       "lines": 20
     },
     {
+      "path": "server/src/database/migrations/028_invoice_item_product_display_id.sql",
+      "area": "server",
+      "bytes": 520,
+      "tracked": true,
+      "kind": "sql",
+      "lines": 12,
+      "schemaObjects": []
+    },
+    {
+      "path": "server/src/database/migrations/029_invoice_branch_scope.sql",
+      "area": "server",
+      "bytes": 1917,
+      "tracked": true,
+      "kind": "sql",
+      "lines": 44,
+      "schemaObjects": []
+    },
+    {
       "path": "server/src/database/migrations/030_bundle_category_refresh.sql",
       "area": "server",
       "bytes": 399,
       "tracked": true,
       "kind": "sql",
       "lines": 7
+    },
+    {
+      "path": "server/src/database/migrations/031_product_discount_overrides.sql",
+      "area": "server",
+      "bytes": 245,
+      "tracked": true,
+      "kind": "sql",
+      "lines": 4,
+      "schemaObjects": []
     },
     {
       "path": "server/src/database/seed.js",
